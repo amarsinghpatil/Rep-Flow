@@ -17,10 +17,12 @@ export default function App() {
   const [dashboard, setDashboard] = useState(null);
   const [latestEntry, setLatestEntry] = useState(null);
   const [latestEngine, setLatestEngine] = useState('local-zero-key');
+  const [activeTab, setActiveTab] = useState('record');
   const [feedbackLang, setFeedbackLang] = useState('hi-IN');
   const [byokKey, setByokKey] = useState('');
   const [showKeyBox, setShowKeyBox] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   async function loadInitial() {
@@ -33,9 +35,6 @@ export default function App() {
       if (dRes.ok) {
         const dJson = await dRes.json();
         setDashboard(dJson.dashboard);
-        if (dJson.dashboard?.visits?.length) {
-          setLatestEntry(dJson.dashboard.visits[0]);
-        }
       }
     } catch {
       setErrorMsg('Cannot reach backend API yet. Make sure server is running.');
@@ -46,15 +45,32 @@ export default function App() {
     loadInitial();
   }, []);
 
+  function stopSpeaking() {
+    window.speechSynthesis?.cancel();
+    setIsSpeaking(false);
+  }
+
   function speakReply(text) {
     if (!text || !window.speechSynthesis) return;
     try {
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = feedbackLang;
-      utter.rate = 0.98;
+      utter.rate = 0.96;
+      const voices = window.speechSynthesis.getVoices() || [];
+      const langPrefix = feedbackLang.split('-')[0].toLowerCase();
+      const preferred =
+        voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix) && /natural|google|neerja|swara|heera/i.test(v.name)) ||
+        voices.find((v) => v.lang.toLowerCase() === feedbackLang.toLowerCase()) ||
+        voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix));
+      if (preferred) utter.voice = preferred;
+      utter.onend = () => setIsSpeaking(false);
+      utter.onerror = () => setIsSpeaking(false);
+      setIsSpeaking(true);
       window.speechSynthesis.speak(utter);
-    } catch {}
+    } catch {
+      setIsSpeaking(false);
+    }
   }
 
   async function handleAudioSubmit(blob, captionFallback, isLiveMic = false) {
@@ -129,6 +145,21 @@ export default function App() {
     }
   }
 
+  async function handleAddMedicine({ brand, molecule, stock }) {
+    const res = await fetch(`${API_BASE}/api/inventory`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ brand, molecule, stock }),
+    });
+    const json = await res.json();
+    if (res.ok) {
+      setDashboard(json.dashboard);
+      return true;
+    }
+    setErrorMsg(json.error || 'Could not update bag stock');
+    return false;
+  }
+
   async function handleReset() {
     const res = await fetch(`${API_BASE}/api/reset`, { method: 'POST' });
     const json = await res.json();
@@ -169,45 +200,51 @@ export default function App() {
         <header className="top-bar">
           <div>
             <h1 className="brand-title">RepFlow</h1>
-            <p className="brand-sub">15s Hinglish Field Visit ➔ DCR + Bag Stock + Safety Flag + WhatsApp</p>
+            <p className="brand-sub">Voice log for field reps — speak a visit, get 4 outputs instantly</p>
           </div>
-          <div className="pill-row" role="group" aria-label="Spoken reply language">
-            {LANGUAGES.map((lang) => (
-              <button
-                key={lang.code}
-                type="button"
-                className={`pill-btn ${feedbackLang === lang.code ? 'active' : ''}`}
-                onClick={() => setFeedbackLang(lang.code)}
-              >
-                {lang.label}
-              </button>
-            ))}
-          </div>
+          <button
+            type="button"
+            className="settings-btn"
+            onClick={() => setShowKeyBox((v) => !v)}
+            aria-label="Settings"
+            title="Settings (Optional Gemini Key)"
+          >
+            ⚙
+          </button>
         </header>
 
-        <div className={`status-banner ${keyActive ? 'live' : ''}`}>
-          <div>
-            <strong>{keyActive ? 'Gemini Key Active + Local Engine' : 'GEMINI_API_KEY not set — Local Zero-Key Engine Active'}</strong>
-            <span style={{ color: 'var(--ink-muted)', marginLeft: 8 }}>
-              {health?.sttReachable ? '· Local Whisper STT ready' : '· Audio processed in memory only'}
-            </span>
-          </div>
-          <button type="button" className="pill-btn" onClick={() => setShowKeyBox((v) => !v)}>
-            {showKeyBox ? 'Hide Key' : 'Optional Gemini Key'}
-          </button>
-        </div>
-
         {showKeyBox && (
-          <div className="card" style={{ marginBottom: 16 }}>
-            <label style={{ fontSize: '0.82rem', fontWeight: 600, display: 'block', marginBottom: 6 }}>
-              Optional temporary Gemini API Key (kept in browser memory only, never saved on server):
+          <div className="card settings-card" style={{ marginBottom: 16 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <strong style={{ fontSize: '0.92rem' }}>Settings</strong>
+              <button type="button" className="close-btn" onClick={() => setShowKeyBox(false)} aria-label="Close settings">✕</button>
+            </div>
+
+            <div style={{ marginBottom: 12 }}>
+              <div style={{ fontSize: '0.8rem', fontWeight: 600, marginBottom: 6 }}>Voice reply language</div>
+              <div className="pill-row">
+                {LANGUAGES.map((lang) => (
+                  <button
+                    key={lang.code}
+                    type="button"
+                    className={`pill-btn ${feedbackLang === lang.code ? 'active' : ''}`}
+                    onClick={() => setFeedbackLang(lang.code)}
+                  >
+                    {lang.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, display: 'block', marginBottom: 4 }}>
+              Optional Gemini API Key <span style={{ color: 'var(--ink-muted)', fontWeight: 400 }}>(kept in browser only)</span>
             </label>
             <input
               type="password"
               className="input-field"
               value={byokKey}
               onChange={(e) => setByokKey(e.target.value)}
-              placeholder="Paste AIza... key (leave blank for 100% Zero-Key Local Mode)"
+              placeholder="Paste AIza... key (optional)"
             />
           </div>
         )}
@@ -218,26 +255,51 @@ export default function App() {
           </div>
         )}
 
-        <main className="grid-main">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <VoiceCapture
-              busy={busy}
-              onSubmitAudio={handleAudioSubmit}
-              onSubmitText={handleTextSubmit}
-            />
-            <ActionCard
-              entry={latestEntry}
-              engine={latestEngine}
-              onSaveEdit={handleSaveEdit}
-              onSpeakReply={speakReply}
-            />
-          </div>
+        <nav className="tab-bar" role="tablist" aria-label="App sections">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'record'}
+            className={`tab-btn ${activeTab === 'record' ? 'active' : ''}`}
+            onClick={() => setActiveTab('record')}
+          >
+            Record Visit
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'report'}
+            className={`tab-btn ${activeTab === 'report' ? 'active' : ''}`}
+            onClick={() => setActiveTab('report')}
+          >
+            Report &amp; Stock ({dashboard?.visits?.length || 0})
+          </button>
+        </nav>
 
-          <DashboardPanels
-            dashboard={dashboard}
-            onExportCsv={handleExportCsv}
-            onReset={handleReset}
-          />
+        <main className="single-col">
+          {activeTab === 'record' ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <VoiceCapture
+                busy={busy}
+                onSubmitAudio={handleAudioSubmit}
+                onSubmitText={handleTextSubmit}
+              />
+              <ActionCard
+                entry={latestEntry}
+                isSpeaking={isSpeaking}
+                onSaveEdit={handleSaveEdit}
+                onSpeakReply={speakReply}
+                onStopSpeak={stopSpeaking}
+              />
+            </div>
+          ) : (
+            <DashboardPanels
+              dashboard={dashboard}
+              onAddMedicine={handleAddMedicine}
+              onExportCsv={handleExportCsv}
+              onReset={handleReset}
+            />
+          )}
         </main>
       </div>
     </SafeErrorBoundary>

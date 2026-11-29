@@ -95,9 +95,24 @@ function extractVisitContact(rawText) {
   return { contactName: 'Clinic / Chemist Visit', contactType: 'Doctor', locality: 'Field Route' };
 }
 
-function extractProducts(normalizedText) {
+function buildCatalog(customInventory = []) {
+  const seen = new Set(MEDICINES.map((m) => m.id));
+  const extras = (customInventory || [])
+    .filter((item) => item && item.id && !seen.has(item.id))
+    .map((item) => ({
+      id: item.id,
+      brand: item.brand,
+      molecule: item.molecule || 'Custom SKU',
+      unit: item.unit || 'strips',
+      aliases: Array.from(new Set([item.brand, item.brand.replace(/[-_]+/g, ' ')])),
+    }));
+  return [...MEDICINES, ...extras];
+}
+
+function extractProducts(normalizedText, customInventory = []) {
+  const catalog = buildCatalog(customInventory);
   const hits = [];
-  for (const med of MEDICINES) {
+  for (const med of catalog) {
     let bestIdx = -1;
     let matchedAlias = '';
     for (const alias of med.aliases) {
@@ -213,11 +228,11 @@ export function buildWhatsappMessage(parsed) {
   ].join('\n');
 }
 
-export function parseVisitTranscript(rawTranscript, feedbackLang = 'hi-IN') {
+export function parseVisitTranscript(rawTranscript, feedbackLang = 'hi-IN', customInventory = []) {
   const clean = String(rawTranscript || '').replace(/\s+/g, ' ').trim();
   const normalized = normalizeWordNumbers(clean);
   const visit = extractVisitContact(clean);
-  const products = extractProducts(normalized);
+  const products = extractProducts(normalized, customInventory);
   const safetyAlert = extractSafetyAlert(clean);
   const followUp = extractFollowUp(clean);
 

@@ -4,22 +4,19 @@ import { MicIcon, StopIcon, VolumeIcon } from './Icons.jsx';
 const SAMPLES = [
   {
     id: 'doctor-alert',
-    title: 'Sample 1: Dr. Kulkarni + Side Effect',
-    subtitle: 'Pan-40 (6 samples), dizziness flag, Tuesday',
+    title: 'Demo 1: Doctor + Alert',
     file: '/samples/sample-doctor-alert.wav',
     caption: 'Dr. Kulkarni Civil Lines, Pan-40 6 samples diye, patient reported dizziness, follow up next Tuesday',
   },
   {
     id: 'chemist-order',
-    title: 'Sample 2: Shree Ganesh Medical POB',
-    subtitle: 'Azithral 500 (20 boxes), Dolo-650 (3 samples)',
+    title: 'Demo 2: Chemist Order',
     file: '/samples/sample-chemist-order.wav',
     caption: 'Shree Ganesh Medical Kothrud, Azithral 500 20 boxes order, Dolo-650 3 samples, call tomorrow morning',
   },
   {
     id: 'clinic-routine',
-    title: 'Sample 3: Dr. Deshmukh Multi-Drug',
-    subtitle: 'Telma 40 (4), Montair LC (5), mild acidity',
+    title: 'Demo 3: Multi-Drug',
     file: '/samples/sample-clinic-routine.wav',
     caption: 'Dr. Deshmukh Deccan, Telma 40 4 samples, Montair LC 5 samples, mild acidity noted, follow up Friday',
   },
@@ -31,6 +28,7 @@ export function VoiceCapture({ busy, onSubmitAudio, onSubmitText }) {
   const [liveCaption, setLiveCaption] = useState('');
   const [micError, setMicError] = useState('');
   const [manualText, setManualText] = useState('');
+  const [showTypeBox, setShowTypeBox] = useState(false);
   const [activeSample, setActiveSample] = useState('');
 
   const mediaRecorderRef = useRef(null);
@@ -39,6 +37,8 @@ export function VoiceCapture({ busy, onSubmitAudio, onSubmitText }) {
   const chunksRef = useRef([]);
   const timerRef = useRef(null);
   const captionRef = useRef('');
+  const sampleAudioRef = useRef(null);
+  const sampleAbortRef = useRef(null);
 
   function cleanupStream() {
     if (timerRef.current) {
@@ -106,7 +106,7 @@ export function VoiceCapture({ busy, onSubmitAudio, onSubmitText }) {
           const rec = new SpeechRec();
           rec.lang = 'en-IN';
           rec.interimResults = true;
-          rec.continuous = false;
+          rec.continuous = true;
           rec.onresult = (event) => {
             const text = Array.from(event.results)
               .map((r) => r[0].transcript)
@@ -152,17 +152,52 @@ export function VoiceCapture({ busy, onSubmitAudio, onSubmitText }) {
     }
   }
 
+  function stopSampleAudio() {
+    if (sampleAudioRef.current) {
+      sampleAudioRef.current.pause();
+      sampleAudioRef.current.currentTime = 0;
+      sampleAudioRef.current = null;
+    }
+    window.speechSynthesis?.cancel();
+    if (sampleAbortRef.current) {
+      sampleAbortRef.current(true);
+      sampleAbortRef.current = null;
+    }
+    setActiveSample('');
+  }
+
   async function runSampleAudio(sample) {
+    if (activeSample === sample.id) {
+      stopSampleAudio();
+      return;
+    }
+    if (busy || activeSample) return;
     setMicError('');
     setActiveSample(sample.id);
     setLiveCaption(sample.caption);
     try {
-      const audioPlayer = new Audio(sample.file);
-      audioPlayer.play().catch(() => {});
+      stopSampleAudio();
+      setActiveSample(sample.id);
+
+      // Play the sample clip and wait for it to finish (or stop early if user clicks Stop)
+      const aborted = await new Promise((resolve) => {
+        const audioPlayer = new Audio(sample.file);
+        sampleAudioRef.current = audioPlayer;
+        sampleAbortRef.current = resolve;
+        audioPlayer.onended = () => resolve(false);
+        audioPlayer.onerror = () => resolve(false);
+        audioPlayer.play().catch(() => resolve(false));
+      });
+      sampleAudioRef.current = null;
+      sampleAbortRef.current = null;
+      if (aborted) return;
+
       const res = await fetch(sample.file);
       const blob = await res.blob();
       await onSubmitAudio(blob, sample.caption, false);
     } finally {
+      sampleAudioRef.current = null;
+      sampleAbortRef.current = null;
       setActiveSample('');
     }
   }
@@ -177,25 +212,23 @@ export function VoiceCapture({ busy, onSubmitAudio, onSubmitText }) {
 
   return (
     <section className="card mic-zone" aria-label="Voice visit capture">
-      <div>
-        <h2 style={{ margin: 0, fontSize: '1.05rem' }}>
-          1. Tap &amp; Speak After Clinic / Chemist Visit (15s)
-        </h2>
-        <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--ink-muted)' }}>
-          Speak Hinglish naturally: Doctor/Chemist name, medicine samples/orders, feedback &amp; next visit.
+      <div style={{ textAlign: 'center' }}>
+        <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Speak After Visit</h2>
+        <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
+          Doctor/chemist name, samples or order, side-effect note, next visit
         </p>
       </div>
 
       <button
         type="button"
         className={`mic-btn ${recording ? 'recording' : ''}`}
-        disabled={busy}
+        disabled={busy || Boolean(activeSample)}
         onClick={recording ? stopRecording : startRecording}
         aria-pressed={recording}
         aria-label={recording ? 'Stop voice recording' : 'Start voice recording'}
       >
         {recording ? <StopIcon /> : <MicIcon />}
-        <span>{busy ? 'Working...' : recording ? `Stop (${secondsLeft}s)` : 'Speak Visit'}</span>
+        <span>{busy ? 'Saving...' : recording ? `Stop (${secondsLeft}s)` : 'Speak'}</span>
       </button>
 
       {liveCaption && (
@@ -206,10 +239,10 @@ export function VoiceCapture({ busy, onSubmitAudio, onSubmitText }) {
             padding: '8px 12px',
             background: 'var(--surface-muted)',
             borderRadius: 8,
-            fontSize: '0.84rem',
+            fontSize: '0.82rem',
           }}
         >
-          <strong>Live Caption:</strong> {liveCaption}
+          <strong>Heard:</strong> {liveCaption}
         </div>
       )}
 
@@ -219,42 +252,54 @@ export function VoiceCapture({ busy, onSubmitAudio, onSubmitText }) {
         </div>
       )}
 
-      <div style={{ width: '100%', textAlign: 'left', marginTop: 4 }}>
-        <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--ink-muted)', marginBottom: 6 }}>
-          No microphone? Click a real voice clip to play &amp; test the full audio pipeline:
+      <div style={{ width: '100%', borderTop: '1px solid var(--border)', paddingTop: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+          <span style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--ink-muted)' }}>
+            No mic? Try a demo clip:
+          </span>
+          <button
+            type="button"
+            className="link-btn"
+            onClick={() => setShowTypeBox((v) => !v)}
+          >
+            {showTypeBox ? 'Hide typing' : 'Type instead'}
+          </button>
         </div>
-        <div className="sample-grid">
-          {SAMPLES.map((sample) => (
-            <button
-              key={sample.id}
-              type="button"
-              className="sample-btn"
-              disabled={busy}
-              onClick={() => runSampleAudio(sample)}
-            >
-              <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5 }}>
-                <VolumeIcon size={14} />
-                {activeSample === sample.id ? 'Running...' : sample.title}
-              </div>
-              <div style={{ color: 'var(--ink-muted)', marginTop: 3 }}>{sample.subtitle}</div>
-            </button>
-          ))}
-        </div>
-      </div>
 
-      <form className="text-fallback" onSubmit={handleTextSubmit}>
-        <input
-          type="text"
-          className="input-field"
-          value={manualText}
-          onChange={(e) => setManualText(e.target.value)}
-          placeholder="Or type/paste visit note (e.g. Dr. Rao MG Road, Telma 40 5 samples, Friday)"
-          aria-label="Type or paste visit note fallback"
-        />
-        <button type="submit" className="btn-primary" disabled={busy || !manualText.trim()}>
-          Log
-        </button>
-      </form>
+        <div className="pill-row">
+          {SAMPLES.map((sample) => {
+            const isThisPlaying = activeSample === sample.id;
+            return (
+              <button
+                key={sample.id}
+                type="button"
+                className={`pill-btn ${isThisPlaying ? 'active' : ''}`}
+                disabled={busy || (Boolean(activeSample) && !isThisPlaying)}
+                onClick={() => runSampleAudio(sample)}
+              >
+                {isThisPlaying ? <StopIcon size={14} /> : <VolumeIcon size={14} />}
+                {isThisPlaying ? 'Stop' : sample.title}
+              </button>
+            );
+          })}
+        </div>
+
+        {showTypeBox && (
+          <form className="text-fallback" style={{ marginTop: 10 }} onSubmit={handleTextSubmit}>
+            <input
+              type="text"
+              className="input-field"
+              value={manualText}
+              onChange={(e) => setManualText(e.target.value)}
+              placeholder="e.g. Dr. Rao MG Road, Telma 40 5 strips, Friday"
+              aria-label="Type visit note"
+            />
+            <button type="submit" className="btn-primary" disabled={busy || !manualText.trim()}>
+              Save
+            </button>
+          </form>
+        )}
+      </div>
     </section>
   );
 }

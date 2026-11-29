@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
-import { AlertIcon, ShareIcon, VolumeIcon } from './Icons.jsx';
+import { AlertIcon, StopIcon, VolumeIcon } from './Icons.jsx';
 
-export function ActionCard({ entry, engine, onSaveEdit, onSpeakReply }) {
+export function ActionCard({ entry, isSpeaking, onSaveEdit, onSpeakReply, onStopSpeak }) {
   const [editing, setEditing] = useState(false);
   const [contactName, setContactName] = useState('');
   const [locality, setLocality] = useState('');
   const [followUpWhen, setFollowUpWhen] = useState('');
   const [whatsappMessage, setWhatsappMessage] = useState('');
   const [products, setProducts] = useState([]);
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!entry) return;
@@ -21,16 +20,7 @@ export function ActionCard({ entry, engine, onSaveEdit, onSpeakReply }) {
   }, [entry]);
 
   if (!entry) {
-    return (
-      <section className="card">
-        <h2 style={{ margin: '0 0 6px', fontSize: '1.05rem' }}>2. 4-in-1 Automated Visit Output</h2>
-        <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--ink-muted)' }}>
-          Speak or click any Sample Audio clip to auto-generate: <strong>(1) DCR Visit Entry</strong>,{' '}
-          <strong>(2) Bag Sample Math</strong>, <strong>(3) Side-Effect Red Flag</strong>, and{' '}
-          <strong>(4) Next Follow-Up + WhatsApp Card</strong>.
-        </p>
-      </section>
-    );
+    return null;
   }
 
   async function handleSave() {
@@ -61,16 +51,19 @@ export function ActionCard({ entry, engine, onSaveEdit, onSpeakReply }) {
     <section className="card" aria-label="Processed visit action card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <div>
-          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase' }}>
-            2. 4-in-1 Output Ready · {engine}
-          </span>
-          <h2 style={{ margin: '2px 0 0', fontSize: '1.15rem' }}>
+          <span className="saved-pill">Saved to Today&apos;s Log</span>
+          <h2 style={{ margin: '4px 0 0', fontSize: '1.15rem' }}>
             {contactName} <span style={{ fontWeight: 400, color: 'var(--ink-muted)', fontSize: '0.9rem' }}>({entry.visit?.contactType} · {locality})</span>
           </h2>
         </div>
         <div className="pill-row">
-          <button type="button" className="btn-secondary" onClick={() => onSpeakReply(entry.ttsSummary)}>
-            <VolumeIcon /> Hear Summary
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => (isSpeaking ? onStopSpeak() : onSpeakReply(entry.ttsSummary))}
+          >
+            {isSpeaking ? <StopIcon size={16} /> : <VolumeIcon />}
+            {isSpeaking ? 'Stop' : 'Hear Summary'}
           </button>
           <button type="button" className="btn-secondary" onClick={() => setEditing((v) => !v)}>
             {editing ? 'Cancel' : 'Edit Details'}
@@ -91,7 +84,7 @@ export function ActionCard({ entry, engine, onSaveEdit, onSpeakReply }) {
       {/* Output 1 & 2: Products, Sample Bag Deduction & Orders */}
       <div style={{ marginTop: 12 }}>
         <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--ink-muted)', marginBottom: 6 }}>
-          DCR Products &amp; Sample Bag Deduction
+          Medicines &amp; Samples
         </div>
         {products.length === 0 ? (
           <div className="warn-box">No known product matched. Tap Edit Details or mention brand (e.g. Pan-40, Dolo 650).</div>
@@ -167,19 +160,10 @@ export function ActionCard({ entry, engine, onSaveEdit, onSpeakReply }) {
         </div>
       )}
 
-      {/* Output 4: Follow-Up & 1-Tap WhatsApp Share */}
-      <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
-        <div style={{ fontSize: '0.84rem', marginBottom: 8 }}>
-          <strong>Next Follow-Up:</strong> {followUpWhen} <span style={{ color: 'var(--ink-muted)' }}>({entry.followUp?.type})</span>
-        </div>
-        <div className="pill-row">
-          <a href={waHref} target="_blank" rel="noopener noreferrer" className="btn-primary">
-            <ShareIcon /> Send WhatsApp Update
-          </a>
-          <button type="button" className="btn-secondary" onClick={copyWhatsapp}>
-            {copied ? 'Copied!' : 'Copy DCR Text'}
-          </button>
-        </div>
+      {/* Output 4: Follow-Up */}
+      <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border)', fontSize: '0.84rem' }}>
+        <strong>Next Follow-Up:</strong> {followUpWhen}{' '}
+        <span style={{ color: 'var(--ink-muted)' }}>({entry.followUp?.type})</span>
       </div>
     </section>
   );

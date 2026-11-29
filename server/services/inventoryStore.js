@@ -119,11 +119,40 @@ export function createInventoryStore({ persist = true } = {}) {
     return { entry: updated, dashboard: getDashboard() };
   }
 
+  function upsertMedicine({ brand, molecule = '', stock }) {
+    const cleanBrand = String(brand || '').trim().slice(0, 60);
+    const cleanStock = Math.min(5000, Math.max(1, Math.round(Number(stock || 0))));
+    const id = cleanBrand.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    if (!cleanBrand || !id || !Number.isFinite(cleanStock)) return null;
+
+    const lowThreshold = Math.max(2, Math.floor(cleanStock * 0.25));
+    const existing = state.inventory.find((i) => i.id === id);
+    if (existing) {
+      existing.brand = cleanBrand;
+      if (molecule.trim()) existing.molecule = molecule.trim().slice(0, 80);
+      existing.initialStock = cleanStock;
+      existing.remaining = cleanStock;
+      existing.lowThreshold = lowThreshold;
+    } else {
+      state.inventory.unshift({
+        id,
+        brand: cleanBrand,
+        molecule: molecule.trim().slice(0, 80) || 'Custom Medicine',
+        initialStock: cleanStock,
+        remaining: cleanStock,
+        lowThreshold,
+        unit: 'strips',
+      });
+    }
+    save();
+    return getDashboard();
+  }
+
   function reset() {
     state = createInitialState();
     save();
     return getDashboard();
   }
 
-  return { getDashboard, recordVisit, updateVisit, reset };
+  return { getDashboard, recordVisit, updateVisit, upsertMedicine, reset };
 }

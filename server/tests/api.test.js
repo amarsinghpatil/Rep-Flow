@@ -143,3 +143,27 @@ test('mrParser handles Baner locality and Whisper phonetic variants (types/myeli
   assert.equal(parsed.safetyAlert.flagged, true);
   assert.equal(parsed.followUp.when, 'Monday');
 });
+
+test('POST /api/inventory adds custom small-pharma medicine and voice deducts it', async () => {
+  await withServer({ persist: false }, async (baseUrl) => {
+    const addRes = await fetch(`${baseUrl}/api/inventory`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ brand: 'Cefixime 200', molecule: 'Cefixime', stock: 12 }),
+    });
+    assert.equal(addRes.status, 200);
+    const addJson = await addRes.json();
+    assert.equal(addJson.dashboard.inventory[0].brand, 'Cefixime 200');
+    assert.equal(addJson.dashboard.inventory[0].remaining, 12);
+
+    const voiceRes = await fetch(`${baseUrl}/api/process-voice`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ transcript: 'Dr. Nair, Cefixime 200 4 strips given, Friday' }),
+    });
+    assert.equal(voiceRes.status, 200);
+    const voiceJson = await voiceRes.json();
+    const updated = voiceJson.dashboard.inventory.find((i) => i.brand === 'Cefixime 200');
+    assert.equal(updated.remaining, 8);
+  });
+});

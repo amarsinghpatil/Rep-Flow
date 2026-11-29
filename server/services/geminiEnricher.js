@@ -1,3 +1,49 @@
+export async function transcribeWithGeminiAudio({ audioBuffer, mimeType, apiKey, model }) {
+  const key = (apiKey || '').trim();
+  if (!key || !audioBuffer?.length) return '';
+
+  const targetModel = (model || 'gemini-flash-lite-latest').trim();
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(targetModel)}:generateContent?key=${encodeURIComponent(key)}`;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                text: 'Transcribe this Indian Medical Representative Hinglish/English voice note accurately in English script. Preserve exact doctor/chemist names, localities (e.g. Baner, Kothrud, Civil Lines), medicine brands (Pan-40, Azithral 500, Dolo 650, Telma 40, Augmentin 625, Montair LC, Shelcal 500, Razo-D), exact strip/sample/box numbers (including Hindi words like ek, do, teen, char, paanch), side effects (acidity, dizziness, rash), and follow-up day. Return ONLY the plain transcript text.',
+              },
+              {
+                inlineData: {
+                  mimeType: mimeType || 'audio/webm',
+                  data: audioBuffer.toString('base64'),
+                },
+              },
+            ],
+          },
+        ],
+        generationConfig: { temperature: 0.0 },
+      }),
+    });
+
+    if (!res.ok) return '';
+    const payload = await res.json();
+    return String(payload?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+  } catch {
+    return '';
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 export async function enrichWithGemini({ transcript, parsedLocal, apiKey, model }) {
   const key = (apiKey || '').trim();
   if (!key) return { enriched: parsedLocal, engine: 'local-zero-key' };

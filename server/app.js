@@ -3,7 +3,7 @@ import cors from 'cors';
 import multer from 'multer';
 import { parseVisitTranscript } from './services/mrParser.js';
 import { createInventoryStore } from './services/inventoryStore.js';
-import { enrichWithGemini } from './services/geminiEnricher.js';
+import { enrichWithGemini, transcribeWithGeminiAudio } from './services/geminiEnricher.js';
 
 const ALLOWED_AUDIO_MIME = new Set([
   'audio/webm',
@@ -117,6 +117,23 @@ export function createApp(options = {}) {
     res.json({ ok: true, dashboard: store.reset() });
   });
 
+  app.post('/api/inventory', (req, res) => {
+    const brand = String(req.body?.brand || '').trim();
+    const molecule = String(req.body?.molecule || '').trim();
+    const stock = Number(req.body?.stock);
+    if (!brand || !Number.isFinite(stock) || stock < 1) {
+      return res.status(400).json({
+        success: false,
+        error: 'Enter a valid medicine name and positive strip count.',
+      });
+    }
+    const dashboard = store.upsertMedicine({ brand, molecule, stock });
+    if (!dashboard) {
+      return res.status(400).json({ success: false, error: 'Could not save medicine.' });
+    }
+    return res.json({ success: true, dashboard });
+  });
+
   app.patch('/api/visits/:id', (req, res) => {
     const updated = store.updateVisit(req.params.id, req.body || {});
     if (!updated) {
@@ -135,7 +152,7 @@ export function createApp(options = {}) {
         return res.status(400).json({ success: false, error: 'Spoken transcript cannot be empty.' });
       }
 
-      const localParsed = parseVisitTranscript(transcript, feedbackLang);
+      const localParsed = parseVisitTranscript(transcript, feedbackLang, store.getDashboard().inventory);
       const { enriched, engine } = await enrichWithGemini({
         transcript,
         parsedLocal: localParsed,
@@ -168,47 +185,68 @@ export function createApp(options = {}) {
       const captionFallback = String(req.body?.caption || '').trim();
       const preferCaption = String(req.body?.preferCaption || '') === 'true';
       const byokKey = String(req.headers['x-gemini-key'] || '').trim();
+      const activeKey = byokKey || envApiKey;
 
       let transcript = '';
       let sttUsed = 'local-whisper';
 
-      // Call local Zero-Key faster-whisper container
-      try {
-        const form = new FormData();
-        const ext = cleanMime.includes('wav') ? 'wav' : 'webm';
-        form.append('audio', new Blob([req.file.buffer], { type: cleanMime }), `visit.${ext}`);
-
-        const controller = new AbortController();
-        const t = setTimeout(() => controller.abort(), 20000);
-        const sttRes = await fetch(`${sttServiceUrl}/transcribe`, {
-          method: 'POST',
-          body: form,
-          signal: controller.signal,
+      // When Gemini key is available, try direct multimodal audio transcription first for Hinglish accuracy
+      if (activeKey) {
+        const geminiTranscript = await transcribeWithGeminiAudio({
+          audioBuffer: req.file.buffer,
+          mimeType: cleanMime,
+          apiKey: activeKey,
+          model: process.env.GEMINI_MODEL,
         });
-        clearTimeout(t);
-
-        if (sttRes.ok) {
-          const sttJson = await sttRes.json();
-          transcript = String(sttJson.transcript || '').trim();
+        if (geminiTranscript) {
+          transcript = geminiTranscript;
+          sttUsed = 'gemini-audio';
         }
-      } catch {
-        // Fallback to browser live caption if local STT container isn't running outside Docker
-        if (captionFallback) {
-          transcript = captionFallback;
-          sttUsed = 'browser-speech-fallback';
+      }
+
+      // Otherwise (or if Gemini audio unavailable), call local Zero-Key faster-whisper container
+      if (!transcript) {
+        try {
+          const form = new FormData();
+          const ext = cleanMime.includes('wav') ? 'wav' : 'webm';
+          form.append('audio', new Blob([req.file.buffer], { type: cleanMime }), `visit.${ext}`);
+
+          const controller = new AbortController();
+          const t = setTimeout(() => controller.abort(), 20000);
+          const sttRes = await fetch(`${sttServiceUrl}/transcribe`, {
+            method: 'POST',
+            body: form,
+            signal: controller.signal,
+          });
+          clearTimeout(t);
+
+          if (sttRes.ok) {
+            const sttJson = await sttRes.json();
+            transcript = String(sttJson.transcript || '').trim();
+          }
+        } catch {
+          // Fallback to browser live caption if local STT container isn't running outside Docker
+          if (captionFallback) {
+            transcript = captionFallback;
+            sttUsed = 'browser-speech-fallback';
+          }
         }
       }
 
       if (!transcript && captionFallback) {
         transcript = captionFallback;
         sttUsed = 'browser-speech-fallback';
-      } else if (preferCaption && captionFallback && transcript) {
+      } else if (preferCaption && captionFallback && transcript && sttUsed === 'local-whisper') {
+        const customInv = store.getDashboard().inventory;
         const scoreParsed = (p) =>
           p.products.length +
           p.products.filter((x) => x.samplesGiven > 0 || x.orderQty > 0).length * 3 +
           (p.safetyAlert?.flagged ? 2 : 0) +
           (!['Local Clinic', 'Field Route', 'Local Market'].includes(p.visit?.locality) ? 1 : 0);
-        if (scoreParsed(parseVisitTranscript(captionFallback, feedbackLang)) >= scoreParsed(parseVisitTranscript(transcript, feedbackLang))) {
+        if (
+          scoreParsed(parseVisitTranscript(captionFallback, feedbackLang, customInv)) >=
+          scoreParsed(parseVisitTranscript(transcript, feedbackLang, customInv))
+        ) {
           transcript = captionFallback;
           sttUsed = 'browser-en-in-mic';
         }
@@ -221,7 +259,7 @@ export function createApp(options = {}) {
         });
       }
 
-      const localParsed = parseVisitTranscript(transcript, feedbackLang);
+      const localParsed = parseVisitTranscript(transcript, feedbackLang, store.getDashboard().inventory);
       const { enriched, engine } = await enrichWithGemini({
         transcript,
         parsedLocal: localParsed,
