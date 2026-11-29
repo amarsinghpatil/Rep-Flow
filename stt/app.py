@@ -5,7 +5,7 @@ from faster_whisper import WhisperModel
 
 app = FastAPI(title="RepFlow Local STT")
 
-MODEL_SIZE = os.getenv("WHISPER_MODEL", "base")
+MODEL_SIZE = os.getenv("WHISPER_MODEL", "small")
 INITIAL_PROMPT = (
     "Indian medical representative speaking English and Hinglish about doctor visit, chemist shop, "
     "Dr. Sharma, Dr. Kulkarni, Baner, Kothrud, Deccan, Civil Lines, "

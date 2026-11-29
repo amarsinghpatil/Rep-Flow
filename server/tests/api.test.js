@@ -176,3 +176,13 @@ test('mrParser catches Whisper "4 tracks, given" as 4 samples', () => {
   assert.equal(parsed.products[0].samplesGiven, 4);
   assert.equal(parsed.followUp.when, 'Friday');
 });
+
+test('mrParser phonetic cleaner turns "fan 40, 4 tracks" into Pan-40 and 4 strips', () => {
+  const parsed = parseVisitTranscript('Dr Joshi civil line fan 40, 4 tracks given follow Friday');
+  assert.equal(parsed.visit.contactName, 'Dr. Joshi');
+  assert.equal(parsed.visit.locality, 'Civil Lines');
+  assert.equal(parsed.products[0].id, 'pan-40');
+  assert.equal(parsed.products[0].samplesGiven, 4);
+  assert.match(parsed.transcript, /Pan-40/);
+  assert.match(parsed.transcript, /4 strips/);
+});

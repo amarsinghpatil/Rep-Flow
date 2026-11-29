@@ -228,8 +228,30 @@ export function buildWhatsappMessage(parsed) {
   ].join('\n');
 }
 
+const PHONETIC_REPLACEMENTS = [
+  [/\b(?:fan|fun|panforte)\s*(?:40|4\s*zero)\b/gi, 'Pan-40'],
+  [/\btolo\s*650\b/gi, 'Dolo-650'],
+  [/\btenma\s*(?:40|50)\b/gi, 'Telma 40'],
+  [/\bdigital\s*500\b/gi, 'Azithral 500'],
+  [/\bagmisten\s*625\b/gi, 'Augmentin 625'],
+  [/\bmont(?:el|air)\s*(?:g|lg)\b/gi, 'Montair LC'],
+  [/\bsilcal\s*500\b/gi, 'Shelcal 500'],
+  [/\brodo\s*d\b/gi, 'Razo-D'],
+  [/\b(\d{1,3})\s+(?:tracks?|types?|trips?)\b/gi, '$1 strips'],
+  [/\bmyelicity\b/gi, 'mild acidity'],
+  [/\bcivil\s+line\b/gi, 'Civil Lines'],
+];
+
+function cleanSttTranscript(raw) {
+  let out = String(raw || '').replace(/\s+/g, ' ').trim();
+  for (const [pattern, replacement] of PHONETIC_REPLACEMENTS) {
+    out = out.replace(pattern, replacement);
+  }
+  return out;
+}
+
 export function parseVisitTranscript(rawTranscript, feedbackLang = 'hi-IN', customInventory = []) {
-  const clean = String(rawTranscript || '').replace(/\s+/g, ' ').trim();
+  const clean = cleanSttTranscript(rawTranscript);
   const normalized = normalizeWordNumbers(clean);
   const visit = extractVisitContact(clean);
   const products = extractProducts(normalized, customInventory);
