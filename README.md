@@ -20,7 +20,8 @@ docker compose up --build
 Then open **`http://localhost:5173`** in Chrome/Edge.
 
 - **Works with NO API keys:** No `.env` file or paid LLM key is required. Audio transcription runs locally inside the `stt` container (`faster-whisper`) and field extraction + bag math + safety rules run deterministically in `server`.
-- **No microphone on your test machine?** Click any of the **3 built-in Sample MR Visit Audio Clips** on the main screen to run real spoken Hinglish audio through the full pipeline.
+- **No microphone on your test machine?** Click **`Demo 1: Doctor + Alert`**, **`Demo 2: Chemist Order`**, or **`Demo 3: Multi-Drug`** on the **Record Visit** tab to run real spoken audio through the full pipeline.
+- **End-of-Day Reporting & Custom Stock:** Switch to **Report & Stock** to view **Samples Left in Bag**, add/edit custom medicines via **`+ Add / Set Stock`**, download CSV, or share a combined WhatsApp summary.
 
 ---
 
@@ -33,5 +34,15 @@ All environment variables are optional and documented in [`.env.example`](./.env
 | `PORT` | `3001` | Backend Express API port |
 | `ALLOWED_ORIGIN` | `http://localhost:5173` | Allowed CORS origin for the frontend |
 | `STT_SERVICE_URL` | `http://stt:8000` | Internal Docker URL for local `faster-whisper` STT |
-| `GEMINI_API_KEY` | *(unset)* | Optional. When unset, UI shows `"GEMINI_API_KEY not set — Local Zero-Key Engine Active"`. When set, enriches visit notes with Gemini. |
+| `GEMINI_API_KEY` | *(unset)* | Optional (can also be pasted in `⚙ Settings` in the browser). When unset, runs 100% locally via `faster-whisper` + rule parser. |
 | `GEMINI_MODEL` | `gemini-flash-lite-latest` | Gemini model used when `GEMINI_API_KEY` is configured |
+
+---
+
+## Running Tests
+
+```bash
+cd server
+npm install
+npm test
+```
