@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { VoiceCapture } from './components/VoiceCapture.jsx';
 import { ActionCard } from './components/ActionCard.jsx';
-import { DashboardPanels } from './components/DashboardPanels.jsx';
+import { BagPanel, VisitsPanel } from './components/DashboardPanels.jsx';
 import { SafeErrorBoundary } from './components/SafeErrorBoundary.jsx';
 
 const API_BASE = import.meta.env.VITE_API_URL || '';
@@ -255,6 +255,25 @@ export default function App() {
           </div>
         )}
 
+        <div className="kpi-strip" aria-label="Today's live numbers">
+          <div className="kpi-chip">
+            <strong>{dashboard?.stats?.totalVisits ?? 0}</strong>
+            <span>Visits</span>
+          </div>
+          <div className="kpi-chip">
+            <strong>{dashboard?.stats?.totalSamplesGiven ?? 0}</strong>
+            <span>Samples</span>
+          </div>
+          <div className="kpi-chip">
+            <strong>{dashboard?.stats?.totalOrders ?? 0}</strong>
+            <span>Orders</span>
+          </div>
+          <div className="kpi-chip" style={{ color: (dashboard?.stats?.safetyAlertCount || 0) > 0 ? 'var(--danger)' : 'inherit' }}>
+            <strong>{dashboard?.stats?.safetyAlertCount ?? 0}</strong>
+            <span>Alerts</span>
+          </div>
+        </div>
+
         <nav className="tab-bar" role="tablist" aria-label="App sections">
           <button
             type="button"
@@ -263,21 +282,30 @@ export default function App() {
             className={`tab-btn ${activeTab === 'record' ? 'active' : ''}`}
             onClick={() => setActiveTab('record')}
           >
-            Record Visit
+            Speak
           </button>
           <button
             type="button"
             role="tab"
-            aria-selected={activeTab === 'report'}
-            className={`tab-btn ${activeTab === 'report' ? 'active' : ''}`}
-            onClick={() => setActiveTab('report')}
+            aria-selected={activeTab === 'visits'}
+            className={`tab-btn ${activeTab === 'visits' ? 'active' : ''}`}
+            onClick={() => setActiveTab('visits')}
           >
-            Report &amp; Stock ({dashboard?.visits?.length || 0})
+            Visits ({dashboard?.visits?.length || 0})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'bag'}
+            className={`tab-btn ${activeTab === 'bag' ? 'active' : ''}`}
+            onClick={() => setActiveTab('bag')}
+          >
+            Bag ({dashboard?.stats?.lowStockCount ? `${dashboard.stats.lowStockCount} Low` : dashboard?.inventory?.length || 0})
           </button>
         </nav>
 
         <main className="single-col">
-          {activeTab === 'record' ? (
+          {activeTab === 'record' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <VoiceCapture
                 busy={busy}
@@ -292,13 +320,12 @@ export default function App() {
                 onStopSpeak={stopSpeaking}
               />
             </div>
-          ) : (
-            <DashboardPanels
-              dashboard={dashboard}
-              onAddMedicine={handleAddMedicine}
-              onExportCsv={handleExportCsv}
-              onReset={handleReset}
-            />
+          )}
+          {activeTab === 'visits' && (
+            <VisitsPanel dashboard={dashboard} onExportCsv={handleExportCsv} />
+          )}
+          {activeTab === 'bag' && (
+            <BagPanel dashboard={dashboard} onAddMedicine={handleAddMedicine} onReset={handleReset} />
           )}
         </main>
       </div>
