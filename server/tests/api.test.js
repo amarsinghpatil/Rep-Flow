@@ -1,0 +1,145 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createApp } from '../app.js';
+import { parseVisitTranscript } from '../services/mrParser.js';
+
+async function withServer(options, fn) {
+  const { app } = createApp(options);
+  const server = await new Promise((resolve) => {
+    const s = app.listen(0, () => resolve(s));
+  });
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  try {
+    await fn(baseUrl);
+  } finally {
+    server.close();
+  }
+}
+
+test('mrParser extracts doctor, locality, sample subtraction, safety alert, and follow-up from Hinglish', () => {
+  const result = parseVisitTranscript(
+    'Dr. Kulkarni Civil Lines, Pan-40 6 samples diye, unhone kaha patient ko dizziness aa rahi hai, next Tuesday stockist order.'
+  );
+
+  assert.equal(result.visit.contactName, 'Dr. Kulkarni');
+  assert.equal(result.visit.contactType, 'Doctor');
+  assert.match(result.visit.locality, /Civil Lines/i);
+  assert.equal(result.products.length, 1);
+  assert.equal(result.products[0].brand, 'Pan-40');
+  assert.equal(result.products[0].samplesGiven, 6);
+  assert.equal(result.safetyAlert.flagged, true);
+  assert.match(result.safetyAlert.triggers.join(' '), /dizziness/i);
+  assert.match(result.followUp.when, /Tuesday/i);
+  assert.ok(result.whatsappMessage.includes('Dr. Kulkarni'));
+});
+
+test('mrParser handles chemist POB order and word-form Indian quantities cleanly', () => {
+  const result = parseVisitTranscript(
+    'Shree Ganesh Medical Kothrud, Azithral 500 twenty boxes order diya aur Dolo six fifty teen sample diye, call kal subah.'
+  );
+
+  assert.equal(result.visit.contactType, 'Chemist');
+  assert.match(result.visit.contactName, /Shree Ganesh Medical/i);
+  const azithral = result.products.find((p) => p.brand === 'Azithral 500');
+  const dolo = result.products.find((p) => p.brand === 'Dolo-650');
+  assert.ok(azithral);
+  assert.equal(azithral.orderQty, 20);
+  assert.ok(dolo);
+  assert.equal(dolo.samplesGiven, 3);
+  assert.equal(result.safetyAlert.flagged, false);
+  assert.match(result.followUp.when, /Tomorrow/i);
+});
+
+test('GET /api/health boots cleanly with zero API keys and reports status', async () => {
+  await withServer({ persist: false, geminiApiKey: '' }, async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/health`);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.ok, true);
+    assert.equal(body.geminiConfigured, false);
+    assert.equal(body.mode, 'local-zero-key');
+  });
+});
+
+test('POST /api/process-voice rejects empty transcript with 400', async () => {
+  await withServer({ persist: false }, async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/process-voice`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ transcript: '   ' }),
+    });
+    assert.equal(res.status, 400);
+    const body = await res.json();
+    assert.ok(body.error);
+  });
+});
+
+test('POST /api/process-voice deducts bag stock and updates dashboard state', async () => {
+  await withServer({ persist: false, geminiApiKey: '' }, async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/process-voice`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        transcript: 'Dr. Deshmukh Deccan, Pan-40 10 samples diye, mild acidity feedback, Friday follow up',
+      }),
+    });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.success, true);
+    assert.equal(body.engine, 'local-zero-key');
+    assert.equal(body.data.safetyAlert.flagged, true);
+
+    const panStock = body.dashboard.inventory.find((i) => i.id === 'pan-40');
+    assert.equal(panStock.remaining, 14);
+    assert.equal(body.dashboard.visits.length, 1);
+  });
+});
+
+test('POST /api/process-audio rejects invalid MIME type and missing audio with 400', async () => {
+  await withServer({ persist: false }, async (baseUrl) => {
+    const missingRes = await fetch(`${baseUrl}/api/process-audio`, { method: 'POST' });
+    assert.equal(missingRes.status, 400);
+
+    const form = new FormData();
+    form.append('audio', new Blob(['not audio'], { type: 'text/plain' }), 'evil.txt');
+    const badMimeRes = await fetch(`${baseUrl}/api/process-audio`, { method: 'POST', body: form });
+    assert.equal(badMimeRes.status, 400);
+
+    const wavOctetForm = new FormData();
+    wavOctetForm.append('audio', new Blob(['RIFFdata'], { type: 'application/octet-stream' }), 'clip.wav');
+    wavOctetForm.append('caption', 'Dr. Rao, Dolo 650 2 samples');
+    const wavOkRes = await fetch(`${baseUrl}/api/process-audio`, { method: 'POST', body: wavOctetForm });
+    assert.equal(wavOkRes.status, 200);
+    const wavOkJson = await wavOkRes.json();
+    assert.equal(wavOkJson.success, true);
+  });
+});
+
+test('Rate limiter returns 429 when maxRequestsPerMinute is exceeded', async () => {
+  await withServer({ persist: false, maxRequestsPerMinute: 2 }, async (baseUrl) => {
+    const payload = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ transcript: 'Dr. Rao, Dolo 650 2 samples' }),
+    };
+    const r1 = await fetch(`${baseUrl}/api/process-voice`, payload);
+    const r2 = await fetch(`${baseUrl}/api/process-voice`, payload);
+    const r3 = await fetch(`${baseUrl}/api/process-voice`, payload);
+    assert.equal(r1.status, 200);
+    assert.equal(r2.status, 200);
+    assert.equal(r3.status, 429);
+  });
+});
+
+test('mrParser handles Baner locality and Whisper phonetic variants (types/myelicity)', () => {
+  const parsed = parseVisitTranscript(
+    'Dr. Sharma Baner, Dolo 650, 5 types, the minor acidity, Bola patient, for the Monday.'
+  );
+  assert.equal(parsed.visit.contactName, 'Dr. Sharma');
+  assert.equal(parsed.visit.locality, 'Baner');
+  assert.equal(parsed.products[0].id, 'dolo-650');
+  assert.equal(parsed.products[0].samplesGiven, 5);
+  assert.equal(parsed.safetyAlert.flagged, true);
+  assert.equal(parsed.followUp.when, 'Monday');
+});

@@ -1,0 +1,74 @@
+[
+  {
+    "id": "pan-40",
+    "brand": "Pan-40",
+    "molecule": "Pantoprazole 40mg",
+    "aliases": ["pan 40", "pan-40", "pan forty", "pan40", "pantoprazole"],
+    "initialStock": 24,
+    "lowThreshold": 8,
+    "unit": "strips"
+  },
+  {
+    "id": "azithral-500",
+    "brand": "Azithral 500",
+    "molecule": "Azithromycin 500mg",
+    "aliases": ["azithral 500", "azithral", "azithromycin", "azithro 500"],
+    "initialStock": 18,
+    "lowThreshold": 6,
+    "unit": "strips"
+  },
+  {
+    "id": "dolo-650",
+    "brand": "Dolo-650",
+    "molecule": "Paracetamol 650mg",
+    "aliases": ["dolo 650", "dolo-650", "dolo six fifty", "dolo"],
+    "initialStock": 30,
+    "lowThreshold": 10,
+    "unit": "strips"
+  },
+  {
+    "id": "telma-40",
+    "brand": "Telma 40",
+    "molecule": "Telmisartan 40mg",
+    "aliases": ["telma 40", "telma forty", "telma", "telmisartan"],
+    "initialStock": 20,
+    "lowThreshold": 6,
+    "unit": "strips"
+  },
+  {
+    "id": "augmentin-625",
+    "brand": "Augmentin 625",
+    "molecule": "Amoxycillin + Clavulanate",
+    "aliases": ["augmentin 625", "augmentin", "clavam 625", "clavam"],
+    "initialStock": 16,
+    "lowThreshold": 5,
+    "unit": "strips"
+  },
+  {
+    "id": "montair-lc",
+    "brand": "Montair LC",
+    "molecule": "Montelukast + Levocetirizine",
+    "aliases": ["montair lc", "montair", "montelukast"],
+    "initialStock": 20,
+    "lowThreshold": 6,
+    "unit": "strips"
+  },
+  {
+    "id": "shelcal-500",
+    "brand": "Shelcal 500",
+    "molecule": "Calcium + Vitamin D3",
+    "aliases": ["shelcal 500", "shelcal", "shell cal"],
+    "initialStock": 22,
+    "lowThreshold": 8,
+    "unit": "strips"
+  },
+  {
+    "id": "razo-d",
+    "brand": "Razo-D",
+    "molecule": "Rabeprazole + Domperidone",
+    "aliases": ["razo d", "razo-d", "razo", "rabeprazole"],
+    "initialStock": 15,
+    "lowThreshold": 5,
+    "unit": "strips"
+  }
+]
