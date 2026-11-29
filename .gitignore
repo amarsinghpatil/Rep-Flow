@@ -10,3 +10,4 @@ Thumbs.db
 server/data/*.db
 server/data/*.json
 !server/data/medicines.json
+docs/
