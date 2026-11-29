@@ -11,3 +11,4 @@ server/data/*.db
 server/data/*.json
 !server/data/medicines.json
 docs/
+DECISIONS.md
