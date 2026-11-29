@@ -167,3 +167,12 @@ test('POST /api/inventory adds custom small-pharma medicine and voice deducts it
     assert.equal(updated.remaining, 8);
   });
 });
+
+test('mrParser catches Whisper "4 tracks, given" as 4 samples', () => {
+  const parsed = parseVisitTranscript('Dr. Joshi, Civil Lines, Pan-40, 4 tracks, given follow Friday.');
+  assert.equal(parsed.visit.contactName, 'Dr. Joshi');
+  assert.equal(parsed.visit.locality, 'Civil Lines');
+  assert.equal(parsed.products[0].id, 'pan-40');
+  assert.equal(parsed.products[0].samplesGiven, 4);
+  assert.equal(parsed.followUp.when, 'Friday');
+});

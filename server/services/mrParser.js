@@ -134,15 +134,15 @@ function extractProducts(normalizedText, customInventory = []) {
     const windowText = normalizedText.slice(hit.end, Math.min(nextStart, hit.end + 80));
 
     // Clamp quantities safely to sensible per-visit bounds (include common STT phonetic matches for "strips")
-    const sampleMatch = windowText.match(/(\d{1,3})\s*(?:free\s+)?(?:sample|samples|strip|strips|type|types|trip|trips|tab|tabs|tablet|tablets|pack|packs|piece|pieces)\b/i);
+    const sampleMatch = windowText.match(/(\d{1,3})\s*(?:free\s+)?(?:sample|samples|strip|strips|stripe|stripes|track|tracks|script|scripts|type|types|trip|trips|tab|tabs|tablet|tablets|pack|packs|piece|pieces)\b/i);
     const orderMatch = windowText.match(/(\d{1,4})\s*(?:box|boxes|carton|cartons|order|pob|units)\b/i);
 
     let samplesGiven = sampleMatch ? Math.min(200, Math.max(0, Number(sampleMatch[1]))) : 0;
     const orderQty = orderMatch ? Math.min(2000, Math.max(0, Number(orderMatch[1]))) : 0;
 
-    // If user said "Pan-40 6 diye" without the word "sample", assume sample distribution
+    // If user said "Pan-40 6 diye" or "4 <misheard word> given", extract the sample count
     if (samplesGiven === 0 && orderQty === 0) {
-      const bareQty = windowText.match(/^\s*(?:ke\s*)?(\d{1,2})\s*(?:diye|diya|given|left)?\b/i);
+      const bareQty = windowText.match(/(?:^|[\s,])(\d{1,2})\s*(?:[a-z]+\s+)?(?:diye|diya|given|left)\b/i);
       if (bareQty) {
         samplesGiven = Math.min(50, Math.max(0, Number(bareQty[1])));
       }
