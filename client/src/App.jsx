@@ -19,7 +19,6 @@ export default function App() {
   const [latestEngine, setLatestEngine] = useState('local-zero-key');
   const [activeTab, setActiveTab] = useState('record');
   const [feedbackLang, setFeedbackLang] = useState('hi-IN');
-  const [byokKey, setByokKey] = useState('');
   const [showKeyBox, setShowKeyBox] = useState(false);
   const [busy, setBusy] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -84,12 +83,8 @@ export default function App() {
       if (captionFallback) form.append('caption', captionFallback);
       if (isLiveMic && captionFallback) form.append('preferCaption', 'true');
 
-      const headers = {};
-      if (byokKey.trim()) headers['x-gemini-key'] = byokKey.trim();
-
       const res = await fetch(`${API_BASE}/api/process-audio`, {
         method: 'POST',
-        headers,
         body: form,
       });
       const json = await res.json();
@@ -110,12 +105,9 @@ export default function App() {
     setBusy(true);
     setErrorMsg('');
     try {
-      const headers = { 'Content-Type': 'application/json' };
-      if (byokKey.trim()) headers['x-gemini-key'] = byokKey.trim();
-
       const res = await fetch(`${API_BASE}/api/process-voice`, {
         method: 'POST',
-        headers,
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ transcript, feedbackLang }),
       });
       const json = await res.json();
@@ -220,7 +212,7 @@ export default function App() {
               <button type="button" className="close-btn" onClick={() => setShowKeyBox(false)} aria-label="Close settings">✕</button>
             </div>
 
-            <div style={{ marginBottom: 12 }}>
+            <div>
               <div style={{ fontSize: '0.8rem', fontWeight: 600, marginBottom: 6 }}>Voice reply language</div>
               <div className="pill-row">
                 {LANGUAGES.map((lang) => (
@@ -235,17 +227,6 @@ export default function App() {
                 ))}
               </div>
             </div>
-
-            <label style={{ fontSize: '0.8rem', fontWeight: 600, display: 'block', marginBottom: 4 }}>
-              Optional Gemini API Key <span style={{ color: 'var(--ink-muted)', fontWeight: 400 }}>(kept in browser only)</span>
-            </label>
-            <input
-              type="password"
-              className="input-field"
-              value={byokKey}
-              onChange={(e) => setByokKey(e.target.value)}
-              placeholder="Paste AIza... key (optional)"
-            />
           </div>
         )}
 

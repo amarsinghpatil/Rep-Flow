@@ -36,7 +36,7 @@ All environment variables are optional and documented in [`.env.example`](./.env
 | `PORT` | `3001` | Backend Express API port |
 | `ALLOWED_ORIGIN` | `http://localhost:5173` | Allowed CORS origin for the frontend |
 | `STT_SERVICE_URL` | `http://stt:8000` | Internal Docker URL for local `faster-whisper` STT |
-| `GEMINI_API_KEY` | *(unset)* | Optional (can also be pasted in `⚙ Settings` in the browser). When unset, runs 100% locally via `faster-whisper` + rule parser. |
+| `GEMINI_API_KEY` | *(unset)* | Optional. When unset, runs 100% locally via `faster-whisper` + rule parser. |
 | `GEMINI_MODEL` | `gemini-flash-lite-latest` | Gemini model used when `GEMINI_API_KEY` is configured |
 
 ---
