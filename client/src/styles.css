@@ -37,8 +37,18 @@ button, input, textarea {
 
 .app-shell {
   max-width: 560px;
+  height: 100dvh;
   margin: 0 auto;
-  padding: 16px;
+  padding: 14px 16px 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.top-bar,
+.kpi-strip,
+.tab-bar {
+  flex-shrink: 0;
 }
 
 .kpi-strip {
@@ -112,6 +122,10 @@ button, input, textarea {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 16px;
 }
 
 .link-btn {
