@@ -134,7 +134,7 @@ function extractProducts(normalizedText, customInventory = []) {
     const windowText = normalizedText.slice(hit.end, Math.min(nextStart, hit.end + 80));
 
     // Clamp quantities safely to sensible per-visit bounds (include common STT phonetic matches for "strips")
-    const sampleMatch = windowText.match(/(\d{1,3})\s*(?:free\s+)?(?:sample|samples|strip|strips|stripe|stripes|track|tracks|script|scripts|type|types|trip|trips|tab|tabs|tablet|tablets|pack|packs|piece|pieces)\b/i);
+    const sampleMatch = windowText.match(/(\d{1,3})[\s,]*(?:free\s+)?(?:sample|samples|strip|strips|stripe|stripes|track|tracks|script|scripts|type|types|trip|trips|tab|tabs|tablet|tablets|pack|packs|piece|pieces)\b/i);
     const orderMatch = windowText.match(/(\d{1,4})\s*(?:box|boxes|carton|cartons|order|pob|units)\b/i);
 
     let samplesGiven = sampleMatch ? Math.min(200, Math.max(0, Number(sampleMatch[1]))) : 0;
@@ -230,6 +230,11 @@ export function buildWhatsappMessage(parsed) {
 
 const PHONETIC_REPLACEMENTS = [
   [/\b(?:fan|fun|panforte)\s*(?:40|4\s*zero)\b/gi, 'Pan-40'],
+  [/\bpan[\s-]?4([1-9])\b/gi, 'Pan-40 $1'],
+  [/\btelma[\s-]?4([1-9])\b/gi, 'Telma 40 $1'],
+  [/\bdolo[\s-]?65([1-9])\b/gi, 'Dolo-650 $1'],
+  [/\bazithral[\s-]?50([1-9])\b/gi, 'Azithral 500 $1'],
+  [/\bshelcal[\s-]?50([1-9])\b/gi, 'Shelcal 500 $1'],
   [/\btolo\s*650\b/gi, 'Dolo-650'],
   [/\btenma\s*(?:40|50)\b/gi, 'Telma 40'],
   [/\bdigital\s*500\b/gi, 'Azithral 500'],

@@ -197,3 +197,14 @@ test('mrParser handles hyphenated Whisper numbers like "6-trived given"', () => 
   assert.equal(parsed.safetyAlert.flagged, true);
   assert.equal(parsed.followUp.when, 'Next Tuesday');
 });
+
+test('mrParser splits merged brand+qty like "Pan-46, strips"', () => {
+  const parsed = parseVisitTranscript(
+    'Dr. Kulkarni, Civil Lines, Pan-46, strips, given patient reported, dizziness, all of next Tuesday.'
+  );
+  assert.equal(parsed.visit.contactName, 'Dr. Kulkarni');
+  assert.equal(parsed.products[0].id, 'pan-40');
+  assert.equal(parsed.products[0].samplesGiven, 6);
+  assert.equal(parsed.safetyAlert.flagged, true);
+  assert.equal(parsed.followUp.when, 'Next Tuesday');
+});
