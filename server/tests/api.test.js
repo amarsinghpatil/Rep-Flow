@@ -198,6 +198,17 @@ test('mrParser handles hyphenated Whisper numbers like "6-trived given"', () => 
   assert.equal(parsed.followUp.when, 'Next Tuesday');
 });
 
+test('mrParser handles "file tracks" as 5 strips for Telma 40', () => {
+  const parsed = parseVisitTranscript(
+    'Dr. Sharma, Baner, Telma 40, file tracks, given, Montair LC 3, tracks, given, patient reported mild acidity'
+  );
+  assert.equal(parsed.products[0].id, 'telma-40');
+  assert.equal(parsed.products[0].samplesGiven, 5);
+  assert.equal(parsed.products[1].id, 'montair-lc');
+  assert.equal(parsed.products[1].samplesGiven, 3);
+  assert.equal(parsed.safetyAlert.flagged, true);
+});
+
 test('mrParser splits merged brand+qty like "Pan-46, strips"', () => {
   const parsed = parseVisitTranscript(
     'Dr. Kulkarni, Civil Lines, Pan-46, strips, given patient reported, dizziness, all of next Tuesday.'
@@ -207,4 +218,15 @@ test('mrParser splits merged brand+qty like "Pan-46, strips"', () => {
   assert.equal(parsed.products[0].samplesGiven, 6);
   assert.equal(parsed.safetyAlert.flagged, true);
   assert.equal(parsed.followUp.when, 'Next Tuesday');
+});
+
+test('mrParser handles "file tracks" as 5 strips for Telma 40', () => {
+  const parsed = parseVisitTranscript(
+    'Dr. Sharma, Baner, Telma 40, file tracks, given, Montair LC 3, tracks, given, patient reported mild acidity'
+  );
+  assert.equal(parsed.products[0].id, 'telma-40');
+  assert.equal(parsed.products[0].samplesGiven, 5);
+  assert.equal(parsed.products[1].id, 'montair-lc');
+  assert.equal(parsed.products[1].samplesGiven, 3);
+  assert.equal(parsed.safetyAlert.flagged, true);
 });

@@ -243,6 +243,7 @@ const PHONETIC_REPLACEMENTS = [
   [/\bsilcal\s*500\b/gi, 'Shelcal 500'],
   [/\brodo\s*d\b/gi, 'Razo-D'],
   [/\b(\d{1,3})[\s-]+(?:tracks?|types?|trips?|trived)\b/gi, '$1 strips'],
+  [/\bfile\s+(?:strips?|tracks?|types?|samples?)\b/gi, '5 strips'],
   [/\bfallout\b/gi, 'follow up'],
   [/\bmyelicity\b/gi, 'mild acidity'],
   [/\bcivil\s+line\b/gi, 'Civil Lines'],
