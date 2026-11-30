@@ -52,7 +52,7 @@ export function VisitsPanel({ dashboard, onExportCsv }) {
           <div className="pill-row">
             {visits.length > 0 && (
               <a href={fullWaHref} target="_blank" rel="noopener noreferrer" className="btn-primary">
-                <ShareIcon /> Share Summary
+                <ShareIcon /> Share to WhatsApp
               </a>
             )}
             <button type="button" className="btn-secondary" onClick={onExportCsv} disabled={visits.length === 0}>

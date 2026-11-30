@@ -22,7 +22,7 @@ Then open **`http://localhost:5173`** in Chrome/Edge.
 - **Works with NO API keys:** No `.env` file or paid LLM key is required. Audio transcription runs locally inside the `stt` container (`faster-whisper`) and field extraction + bag math + safety rules run deterministically in `server`.
 - **No microphone on your test machine?** Click **`Demo 1: Doctor + Alert`**, **`Demo 2: Chemist Order`**, or **`Demo 3: Multi-Drug`** on the **Speak** tab to run real spoken audio through the full pipeline.
 - **Doctor Memory, Bag Stock & Reporting:**
-  - **Visits** tab: Search any doctor/store before walking in to see past samples, orders & safety flags, plus **Share Summary** (WhatsApp) and **CSV Report**.
+  - **Visits** tab: Search any doctor/store before walking in to see past samples, orders & safety flags, plus **Share to WhatsApp** and **CSV Report**.
   - **Bag** tab: Track **Samples Left in Bag**, add/edit custom medicines via **`+ Add / Set Stock`**, or click **Refill Bag**.
 
 ---
