@@ -1,33 +1,33 @@
 import { useState } from 'react';
 import { ShareIcon } from './Icons.jsx';
 
-function buildFullDayWhatsapp(visits, stats) {
-  if (!visits.length) return '';
+function buildDistributorWhatsapp(visits) {
+  const orderVisits = visits.filter((v) => (v.products || []).some((p) => p.orderQty > 0));
+  if (!orderVisits.length) return '';
+  const totalBoxes = orderVisits.reduce(
+    (sum, v) => sum + (v.products || []).reduce((ps, p) => ps + (p.orderQty || 0), 0),
+    0
+  );
   const lines = [
-    `*RepFlow Visit Report (${new Date().toLocaleDateString('en-IN')})*`,
-    `Visits: ${stats.totalVisits || 0} | Samples Given: ${stats.totalSamplesGiven || 0} | Order Boxes: ${stats.totalOrders || 0} | Safety Flags: ${stats.safetyAlertCount || 0}`,
+    `*RepFlow Distributor Order (${new Date().toLocaleDateString('en-IN')})*`,
+    `Stores: ${orderVisits.length} | Total Boxes: ${totalBoxes}`,
     '',
-    ...visits.map((v, i) => {
-      const prods = (v.products || [])
-        .map((p) => {
-          const parts = [];
-          if (p.samplesGiven > 0) parts.push(`${p.samplesGiven} samples`);
-          if (p.orderQty > 0) parts.push(`${p.orderQty} boxes order`);
-          return `${p.brand}${parts.length ? ` (${parts.join(', ')})` : ''}`;
-        })
+    ...orderVisits.map((v, i) => {
+      const orderProds = (v.products || [])
+        .filter((p) => p.orderQty > 0)
+        .map((p) => `${p.brand}: ${p.orderQty} boxes`)
         .join(', ');
-      const flag = v.safetyAlert?.flagged ? ` [SAFETY FLAG: ${v.safetyAlert.triggers.join(', ')}]` : '';
-      return `${i + 1}. ${v.visit?.contactName} (${v.visit?.locality}): ${prods || 'Visit logged'}${flag} | Next: ${v.followUp?.when || 'TBD'}`;
+      return `${i + 1}. ${v.visit?.contactName} (${v.visit?.locality}) -> ${orderProds}`;
     }),
   ];
   return lines.join('\n');
 }
 
 export function VisitsPanel({ dashboard, onExportCsv }) {
-  const { visits = [], stats = {} } = dashboard || {};
+  const { visits = [] } = dashboard || {};
   const [query, setQuery] = useState('');
-  const fullReportText = buildFullDayWhatsapp(visits, stats);
-  const fullWaHref = `https://wa.me/?text=${encodeURIComponent(fullReportText)}`;
+  const orderText = buildDistributorWhatsapp(visits);
+  const fullWaHref = `https://wa.me/?text=${encodeURIComponent(orderText)}`;
 
   const q = query.trim().toLowerCase();
   const filtered = q
@@ -50,9 +50,9 @@ export function VisitsPanel({ dashboard, onExportCsv }) {
             </p>
           </div>
           <div className="pill-row">
-            {visits.length > 0 && (
+            {orderText && (
               <a href={fullWaHref} target="_blank" rel="noopener noreferrer" className="btn-primary">
-                <ShareIcon /> Share to WhatsApp
+                <ShareIcon /> Share Orders to WhatsApp
               </a>
             )}
             <button type="button" className="btn-secondary" onClick={onExportCsv} disabled={visits.length === 0}>
