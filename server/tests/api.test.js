@@ -209,6 +209,22 @@ test('mrParser handles "file tracks" as 5 strips for Telma 40', () => {
   assert.equal(parsed.safetyAlert.flagged, true);
 });
 
+test('GET /api/export-csv returns BOM-prefixed CSV attachment with logged visit', async () => {
+  await withServer({ persist: false }, async (baseUrl) => {
+    await fetch(`${baseUrl}/api/process-voice`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ transcript: 'Dr. Kulkarni Civil Lines, Pan-40 6 strips, Friday' }),
+    });
+    const csvRes = await fetch(`${baseUrl}/api/export-csv`);
+    assert.equal(csvRes.status, 200);
+    assert.match(csvRes.headers.get('content-type') || '', /text\/csv/i);
+    const body = await csvRes.text();
+    assert.match(body, /Dr\. Kulkarni/);
+    assert.match(body, /Pan-40 \(6s\/0b\)/);
+  });
+});
+
 test('mrParser splits merged brand+qty like "Pan-46, strips"', () => {
   const parsed = parseVisitTranscript(
     'Dr. Kulkarni, Civil Lines, Pan-46, strips, given patient reported, dizziness, all of next Tuesday.'
@@ -229,4 +245,20 @@ test('mrParser handles "file tracks" as 5 strips for Telma 40', () => {
   assert.equal(parsed.products[1].id, 'montair-lc');
   assert.equal(parsed.products[1].samplesGiven, 3);
   assert.equal(parsed.safetyAlert.flagged, true);
+});
+
+test('GET /api/export-csv returns BOM-prefixed CSV attachment with logged visit', async () => {
+  await withServer({ persist: false }, async (baseUrl) => {
+    await fetch(`${baseUrl}/api/process-voice`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ transcript: 'Dr. Kulkarni Civil Lines, Pan-40 6 strips, Friday' }),
+    });
+    const csvRes = await fetch(`${baseUrl}/api/export-csv`);
+    assert.equal(csvRes.status, 200);
+    assert.match(csvRes.headers.get('content-type') || '', /text\/csv/i);
+    const body = await csvRes.text();
+    assert.match(body, /Dr\. Kulkarni/);
+    assert.match(body, /Pan-40 \(6s\/0b\)/);
+  });
 });

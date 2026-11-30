@@ -23,11 +23,13 @@ function buildDistributorWhatsapp(visits) {
   return lines.join('\n');
 }
 
-export function VisitsPanel({ dashboard, onExportCsv }) {
+export function VisitsPanel({ dashboard }) {
   const { visits = [] } = dashboard || {};
   const [query, setQuery] = useState('');
+  const [showTable, setShowTable] = useState(false);
   const orderText = buildDistributorWhatsapp(visits);
   const fullWaHref = `https://wa.me/?text=${encodeURIComponent(orderText)}`;
+  const csvHref = `${import.meta.env.VITE_API_URL || ''}/api/export-csv`;
 
   const q = query.trim().toLowerCase();
   const filtered = q
@@ -55,11 +57,51 @@ export function VisitsPanel({ dashboard, onExportCsv }) {
                 <ShareIcon /> Share Orders to WhatsApp
               </a>
             )}
-            <button type="button" className="btn-secondary" onClick={onExportCsv} disabled={visits.length === 0}>
-              CSV Report
-            </button>
+            {visits.length > 0 && (
+              <>
+                <button type="button" className="btn-secondary" onClick={() => setShowTable((v) => !v)}>
+                  {showTable ? 'Hide Sheet' : 'View Sheet'}
+                </button>
+                <a href={csvHref} download className="btn-secondary">
+                  Download CSV
+                </a>
+              </>
+            )}
           </div>
         </div>
+
+        {showTable && visits.length > 0 && (
+          <div style={{ overflowX: 'auto', marginBottom: 12, border: '1px solid var(--border)', borderRadius: 8 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem', textAlign: 'left' }}>
+              <thead style={{ background: 'var(--surface-muted)' }}>
+                <tr>
+                  <th style={{ padding: '6px 8px' }}>Contact</th>
+                  <th style={{ padding: '6px 8px' }}>Type</th>
+                  <th style={{ padding: '6px 8px' }}>Area</th>
+                  <th style={{ padding: '6px 8px' }}>Medicines</th>
+                  <th style={{ padding: '6px 8px' }}>Safety</th>
+                  <th style={{ padding: '6px 8px' }}>Follow-Up</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visits.map((v) => (
+                  <tr key={v.id} style={{ borderTop: '1px solid var(--border)' }}>
+                    <td style={{ padding: '6px 8px', fontWeight: 600 }}>{v.visit?.contactName}</td>
+                    <td style={{ padding: '6px 8px' }}>{v.visit?.contactType}</td>
+                    <td style={{ padding: '6px 8px' }}>{v.visit?.locality}</td>
+                    <td style={{ padding: '6px 8px' }}>
+                      {(v.products || []).map((p) => `${p.brand} (${p.samplesGiven}s/${p.orderQty}b)`).join(', ')}
+                    </td>
+                    <td style={{ padding: '6px 8px', color: v.safetyAlert?.flagged ? 'var(--danger)' : 'inherit' }}>
+                      {v.safetyAlert?.flagged ? v.safetyAlert.triggers.join(', ') : 'None'}
+                    </td>
+                    <td style={{ padding: '6px 8px' }}>{v.followUp?.when}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <input
           type="search"

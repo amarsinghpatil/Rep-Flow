@@ -113,6 +113,27 @@ export function createApp(options = {}) {
     res.json({ ok: true, dashboard: store.getDashboard() });
   });
 
+  app.get('/api/export-csv', (_req, res) => {
+    const visits = store.getDashboard().visits || [];
+    const rows = [
+      ['Date', 'Contact', 'Type', 'Locality', 'Products', 'SafetyAlert', 'FollowUp'],
+      ...visits.map((v) => [
+        v.createdAt,
+        v.visit?.contactName,
+        v.visit?.contactType,
+        v.visit?.locality,
+        (v.products || []).map((p) => `${p.brand} (${p.samplesGiven}s/${p.orderQty}b)`).join('; '),
+        v.safetyAlert?.flagged ? v.safetyAlert.triggers.join('; ') : 'None',
+        v.followUp?.when,
+      ]),
+    ];
+    const csv = rows.map((r) => r.map((c) => `"${String(c || '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const filename = `repflow-dcr-${new Date().toISOString().slice(0, 10)}.csv`;
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(`\uFEFF${csv}`);
+  });
+
   app.post('/api/reset', (_req, res) => {
     res.json({ ok: true, dashboard: store.reset() });
   });
