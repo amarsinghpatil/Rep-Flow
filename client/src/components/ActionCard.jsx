@@ -60,7 +60,7 @@ export function ActionCard({ entry, isSpeaking, onSaveEdit, onSpeakReply, onStop
           <button
             type="button"
             className="btn-secondary"
-            onClick={() => (isSpeaking ? onStopSpeak() : onSpeakReply(entry.ttsSummary))}
+            onClick={() => (isSpeaking ? onStopSpeak() : onSpeakReply(entry))}
           >
             {isSpeaking ? <StopIcon size={16} /> : <VolumeIcon />}
             {isSpeaking ? 'Stop' : 'Hear Summary'}

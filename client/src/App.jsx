@@ -7,10 +7,27 @@ import { SafeErrorBoundary } from './components/SafeErrorBoundary.jsx';
 const API_BASE = import.meta.env.VITE_API_URL || '';
 
 const LANGUAGES = [
-  { code: 'hi-IN', label: 'हिंदी / Hinglish' },
+  { code: 'hi-IN', label: 'हिंदी' },
   { code: 'mr-IN', label: 'मराठी' },
-  { code: 'en-IN', label: 'English (India)' },
+  { code: 'en-IN', label: 'English' },
 ];
+
+function buildLocalTtsSummary(entry, lang) {
+  if (!entry) return '';
+  const name = entry.visit?.contactName || 'Visit';
+  const samples = (entry.products || []).reduce((s, p) => s + (p.samplesGiven || 0), 0);
+  const orders = (entry.products || []).reduce((s, p) => s + (p.orderQty || 0), 0);
+  const flagged = Boolean(entry.safetyAlert?.flagged);
+  const next = entry.followUp?.when || 'next visit';
+
+  if (lang.startsWith('mr')) {
+    return `${name} यांची नोंद झाली. ${samples} सॅम्पल वजा केले${orders > 0 ? `, ${orders} बॉक्स ऑर्डर जोडले` : ''}${flagged ? '. सावधान: साइड इफेक्ट अलर्ट नोंदवला आहे' : ''}. पुढील भेट: ${next}.`;
+  }
+  if (lang.startsWith('hi')) {
+    return `${name} ki visit save ho gayi. ${samples} sample bag se kam hue${orders > 0 ? `, ${orders} box order add hua` : ''}${flagged ? '. Alert: side effect report flag ho gaya hai' : ''}. Agla follow up: ${next}.`;
+  }
+  return `Logged ${name}. Deducted ${samples} samples${orders > 0 ? `, booked ${orders} order boxes` : ''}${flagged ? '. Safety alert flagged' : ''}. Next follow-up: ${next}.`;
+}
 
 export default function App() {
   const [health, setHealth] = useState(null);
@@ -19,7 +36,6 @@ export default function App() {
   const [latestEngine, setLatestEngine] = useState('local-zero-key');
   const [activeTab, setActiveTab] = useState('record');
   const [feedbackLang, setFeedbackLang] = useState('hi-IN');
-  const [showKeyBox, setShowKeyBox] = useState(false);
   const [busy, setBusy] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -49,7 +65,11 @@ export default function App() {
     setIsSpeaking(false);
   }
 
-  function speakReply(text) {
+  function speakReply(entryOrText) {
+    const text =
+      typeof entryOrText === 'string'
+        ? entryOrText
+        : buildLocalTtsSummary(entryOrText, feedbackLang);
     if (!text || !window.speechSynthesis) return;
     try {
       window.speechSynthesis.cancel();
@@ -61,8 +81,13 @@ export default function App() {
       const preferred =
         voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix) && /natural|google|neerja|swara|heera/i.test(v.name)) ||
         voices.find((v) => v.lang.toLowerCase() === feedbackLang.toLowerCase()) ||
-        voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix));
-      if (preferred) utter.voice = preferred;
+        voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix)) ||
+        (langPrefix === 'mr' ? voices.find((v) => v.lang.toLowerCase().startsWith('hi')) : null) ||
+        voices.find((v) => v.lang.toLowerCase() === 'en-in');
+      if (preferred) {
+        utter.voice = preferred;
+        utter.lang = preferred.lang;
+      }
       utter.onend = () => setIsSpeaking(false);
       utter.onerror = () => setIsSpeaking(false);
       setIsSpeaking(true);
@@ -193,41 +218,20 @@ export default function App() {
             <h1 className="brand-title">RepFlow</h1>
             <p className="brand-sub">Voice log for field reps — speak a visit, get 4 outputs instantly</p>
           </div>
-          <button
-            type="button"
-            className="settings-btn"
-            onClick={() => setShowKeyBox((v) => !v)}
-            aria-label="Settings"
-            title="Settings (Optional Gemini Key)"
-          >
-            ⚙
-          </button>
-        </header>
-
-        {showKeyBox && (
-          <div className="card settings-card" style={{ marginBottom: 16 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <strong style={{ fontSize: '0.92rem' }}>Settings</strong>
-              <button type="button" className="close-btn" onClick={() => setShowKeyBox(false)} aria-label="Close settings">✕</button>
-            </div>
-
-            <div>
-              <div style={{ fontSize: '0.8rem', fontWeight: 600, marginBottom: 6 }}>Voice reply language</div>
-              <div className="pill-row">
-                {LANGUAGES.map((lang) => (
-                  <button
-                    key={lang.code}
-                    type="button"
-                    className={`pill-btn ${feedbackLang === lang.code ? 'active' : ''}`}
-                    onClick={() => setFeedbackLang(lang.code)}
-                  >
-                    {lang.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+          <div className="pill-row" role="group" aria-label="Voice reply language">
+            {LANGUAGES.map((lang) => (
+              <button
+                key={lang.code}
+                type="button"
+                className={`pill-btn ${feedbackLang === lang.code ? 'active' : ''}`}
+                style={{ minHeight: 30, padding: '4px 10px', fontSize: '0.78rem' }}
+                onClick={() => setFeedbackLang(lang.code)}
+              >
+                {lang.label}
+              </button>
+            ))}
           </div>
-        )}
+        </header>
 
         {errorMsg && (
           <div className="alert-box" style={{ marginBottom: 16 }} role="alert">
