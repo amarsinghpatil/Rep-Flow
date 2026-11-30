@@ -186,3 +186,14 @@ test('mrParser phonetic cleaner turns "fan 40, 4 tracks" into Pan-40 and 4 strip
   assert.match(parsed.transcript, /Pan-40/);
   assert.match(parsed.transcript, /4 strips/);
 });
+
+test('mrParser handles hyphenated Whisper numbers like "6-trived given"', () => {
+  const parsed = parseVisitTranscript(
+    'Dr. Kulkarni, Civil Lines, Pan-40, 6-trived given, patient reported, dizziness, fallout, next Tuesday.'
+  );
+  assert.equal(parsed.visit.contactName, 'Dr. Kulkarni');
+  assert.equal(parsed.products[0].id, 'pan-40');
+  assert.equal(parsed.products[0].samplesGiven, 6);
+  assert.equal(parsed.safetyAlert.flagged, true);
+  assert.equal(parsed.followUp.when, 'Next Tuesday');
+});

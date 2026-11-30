@@ -140,9 +140,9 @@ function extractProducts(normalizedText, customInventory = []) {
     let samplesGiven = sampleMatch ? Math.min(200, Math.max(0, Number(sampleMatch[1]))) : 0;
     const orderQty = orderMatch ? Math.min(2000, Math.max(0, Number(orderMatch[1]))) : 0;
 
-    // If user said "Pan-40 6 diye" or "4 <misheard word> given", extract the sample count
+    // If user said "Pan-40 6 diye" or "6-trived given", extract the sample count
     if (samplesGiven === 0 && orderQty === 0) {
-      const bareQty = windowText.match(/(?:^|[\s,])(\d{1,2})\s*(?:[a-z]+\s+)?(?:diye|diya|given|left)\b/i);
+      const bareQty = windowText.match(/(?:^|[\s,])(\d{1,2})[\s-]+(?:[a-z]+[\s-]+)?(?:diye|diya|given|left)\b/i);
       if (bareQty) {
         samplesGiven = Math.min(50, Math.max(0, Number(bareQty[1])));
       }
@@ -237,7 +237,8 @@ const PHONETIC_REPLACEMENTS = [
   [/\bmont(?:el|air)\s*(?:g|lg)\b/gi, 'Montair LC'],
   [/\bsilcal\s*500\b/gi, 'Shelcal 500'],
   [/\brodo\s*d\b/gi, 'Razo-D'],
-  [/\b(\d{1,3})\s+(?:tracks?|types?|trips?)\b/gi, '$1 strips'],
+  [/\b(\d{1,3})[\s-]+(?:tracks?|types?|trips?|trived)\b/gi, '$1 strips'],
+  [/\bfallout\b/gi, 'follow up'],
   [/\bmyelicity\b/gi, 'mild acidity'],
   [/\bcivil\s+line\b/gi, 'Civil Lines'],
 ];
