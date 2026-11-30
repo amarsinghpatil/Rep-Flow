@@ -218,7 +218,8 @@ export default function App() {
             <h1 className="brand-title">RepFlow</h1>
             <p className="brand-sub">Voice log for field reps — speak a visit, get 4 outputs instantly</p>
           </div>
-          <div className="pill-row" role="group" aria-label="Voice reply language">
+          <div className="pill-row" role="group" aria-label="Reply Voice language">
+            <span style={{ fontSize: '0.75rem', color: 'var(--ink-muted)', fontWeight: 600 }}>Reply Voice:</span>
             {LANGUAGES.map((lang) => (
               <button
                 key={lang.code}
@@ -298,6 +299,7 @@ export default function App() {
               />
               <ActionCard
                 entry={latestEntry}
+                summaryPreview={buildLocalTtsSummary(latestEntry, feedbackLang)}
                 isSpeaking={isSpeaking}
                 onSaveEdit={handleSaveEdit}
                 onSpeakReply={speakReply}

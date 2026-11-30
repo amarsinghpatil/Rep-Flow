@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AlertIcon, StopIcon, VolumeIcon } from './Icons.jsx';
 
-export function ActionCard({ entry, isSpeaking, onSaveEdit, onSpeakReply, onStopSpeak }) {
+export function ActionCard({ entry, summaryPreview, isSpeaking, onSaveEdit, onSpeakReply, onStopSpeak }) {
   const [editing, setEditing] = useState(false);
   const [contactName, setContactName] = useState('');
   const [locality, setLocality] = useState('');
@@ -160,10 +160,17 @@ export function ActionCard({ entry, isSpeaking, onSaveEdit, onSpeakReply, onStop
         </div>
       )}
 
-      {/* Output 4: Follow-Up */}
+      {/* Output 4: Follow-Up & Native Summary Preview */}
       <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border)', fontSize: '0.84rem' }}>
-        <strong>Next Follow-Up:</strong> {followUpWhen}{' '}
-        <span style={{ color: 'var(--ink-muted)' }}>({entry.followUp?.type})</span>
+        <div>
+          <strong>Next Follow-Up:</strong> {followUpWhen}{' '}
+          <span style={{ color: 'var(--ink-muted)' }}>({entry.followUp?.type})</span>
+        </div>
+        {summaryPreview && (
+          <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: 'var(--surface-muted)', fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
+            <strong>Voice Summary:</strong> {summaryPreview}
+          </div>
+        )}
       </div>
     </section>
   );
