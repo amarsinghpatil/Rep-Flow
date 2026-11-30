@@ -31,6 +31,8 @@ export function VisitsPanel({ dashboard, onSaveEdit, onDeleteVisit }) {
   const [editContact, setEditContact] = useState('');
   const [editArea, setEditArea] = useState('');
   const [editFollowUp, setEditFollowUp] = useState('');
+  const [editSafetyFlagged, setEditSafetyFlagged] = useState(false);
+  const [editSafetyText, setEditSafetyText] = useState('');
   const [editProducts, setEditProducts] = useState([]);
   const orderText = buildDistributorWhatsapp(visits);
   const fullWaHref = `https://wa.me/?text=${encodeURIComponent(orderText)}`;
@@ -41,6 +43,8 @@ export function VisitsPanel({ dashboard, onSaveEdit, onDeleteVisit }) {
     setEditContact(v.visit?.contactName || '');
     setEditArea(v.visit?.locality || '');
     setEditFollowUp(v.followUp?.when || '');
+    setEditSafetyFlagged(Boolean(v.safetyAlert?.flagged));
+    setEditSafetyText((v.safetyAlert?.triggers || []).join(', '));
     setEditProducts((v.products || []).map((p) => ({ ...p })));
   }
 
@@ -49,6 +53,10 @@ export function VisitsPanel({ dashboard, onSaveEdit, onDeleteVisit }) {
     await onSaveEdit(id, {
       visit: { contactName: editContact, locality: editArea },
       followUp: { when: editFollowUp },
+      safetyAlert: {
+        flagged: editSafetyFlagged,
+        triggers: editSafetyText.split(',').map((s) => s.trim()).filter(Boolean),
+      },
       products: editProducts,
     });
     setEditingId(null);
@@ -199,6 +207,22 @@ export function VisitsPanel({ dashboard, onSaveEdit, onDeleteVisit }) {
                       </div>
                     ))}
                     <input className="input-field" value={editFollowUp} onChange={(e) => setEditFollowUp(e.target.value)} placeholder="Follow-up" />
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8rem', fontWeight: 600 }}>
+                      <input
+                        type="checkbox"
+                        checked={editSafetyFlagged}
+                        onChange={(e) => setEditSafetyFlagged(e.target.checked)}
+                      />
+                      Safety / Side-Effect Alert
+                    </label>
+                    {editSafetyFlagged && (
+                      <input
+                        className="input-field"
+                        value={editSafetyText}
+                        onChange={(e) => setEditSafetyText(e.target.value)}
+                        placeholder="Side effect (e.g. Dizziness, Acidity)"
+                      />
+                    )}
                     <div className="pill-row">
                       <button type="button" className="btn-primary" style={{ padding: '6px 12px', minHeight: 34 }} onClick={() => saveVisitEdit(v.id)}>
                         Save

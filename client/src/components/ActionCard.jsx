@@ -6,6 +6,8 @@ export function ActionCard({ entry, summaryPreview, isSpeaking, onSaveEdit, onSp
   const [contactName, setContactName] = useState('');
   const [locality, setLocality] = useState('');
   const [followUpWhen, setFollowUpWhen] = useState('');
+  const [safetyFlagged, setSafetyFlagged] = useState(false);
+  const [safetyText, setSafetyText] = useState('');
   const [whatsappMessage, setWhatsappMessage] = useState('');
   const [products, setProducts] = useState([]);
 
@@ -14,6 +16,8 @@ export function ActionCard({ entry, summaryPreview, isSpeaking, onSaveEdit, onSp
     setContactName(entry.visit?.contactName || '');
     setLocality(entry.visit?.locality || '');
     setFollowUpWhen(entry.followUp?.when || '');
+    setSafetyFlagged(Boolean(entry.safetyAlert?.flagged));
+    setSafetyText((entry.safetyAlert?.triggers || []).join(', '));
     setWhatsappMessage(entry.whatsappMessage || '');
     setProducts(entry.products || []);
     setEditing(false);
@@ -27,6 +31,10 @@ export function ActionCard({ entry, summaryPreview, isSpeaking, onSaveEdit, onSp
     await onSaveEdit(entry.id, {
       visit: { contactName, locality },
       followUp: { when: followUpWhen },
+      safetyAlert: {
+        flagged: safetyFlagged,
+        triggers: safetyText.split(',').map((s) => s.trim()).filter(Boolean),
+      },
       products,
       whatsappMessage,
     });
@@ -153,6 +161,22 @@ export function ActionCard({ entry, summaryPreview, isSpeaking, onSaveEdit, onSp
           <input className="input-field" value={contactName} onChange={(e) => setContactName(e.target.value)} placeholder="Doctor / Chemist name" />
           <input className="input-field" value={locality} onChange={(e) => setLocality(e.target.value)} placeholder="Locality / Area" />
           <input className="input-field" value={followUpWhen} onChange={(e) => setFollowUpWhen(e.target.value)} placeholder="Next follow-up" />
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', fontWeight: 600 }}>
+            <input
+              type="checkbox"
+              checked={safetyFlagged}
+              onChange={(e) => setSafetyFlagged(e.target.checked)}
+            />
+            Safety / Side-Effect Alert
+          </label>
+          {safetyFlagged && (
+            <input
+              className="input-field"
+              value={safetyText}
+              onChange={(e) => setSafetyText(e.target.value)}
+              placeholder="Side effect (e.g. Dizziness, Acidity)"
+            />
+          )}
           <textarea className="input-field" rows={4} value={whatsappMessage} onChange={(e) => setWhatsappMessage(e.target.value)} />
           <button type="button" className="btn-primary" onClick={handleSave}>
             Save &amp; Reconcile Bag Stock

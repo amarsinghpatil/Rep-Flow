@@ -107,10 +107,33 @@ export function createInventoryStore({ persist = true } = {}) {
       }
     }
 
+    let nextSafety = current.safetyAlert;
+    if (patch.safetyAlert && typeof patch.safetyAlert.flagged === 'boolean') {
+      if (patch.safetyAlert.flagged) {
+        const triggers = Array.isArray(patch.safetyAlert.triggers)
+          ? patch.safetyAlert.triggers.map((t) => String(t).trim()).filter(Boolean)
+          : [];
+        nextSafety = {
+          flagged: true,
+          severity: 'high',
+          triggers: triggers.length ? triggers : ['Adverse Event Mentioned'],
+          action: 'Mandatory Pharmacovigilance alert: notify QA/Medical Safety team within 24h.',
+        };
+      } else {
+        nextSafety = {
+          flagged: false,
+          severity: 'none',
+          triggers: [],
+          action: 'No adverse event reported.',
+        };
+      }
+    }
+
     const updated = {
       ...current,
       visit: patch.visit ? { ...current.visit, ...patch.visit } : current.visit,
       products: Array.isArray(patch.products) ? patch.products : current.products,
+      safetyAlert: nextSafety,
       followUp: patch.followUp ? { ...current.followUp, ...patch.followUp } : current.followUp,
       whatsappMessage: typeof patch.whatsappMessage === 'string' ? patch.whatsappMessage : current.whatsappMessage,
     };
