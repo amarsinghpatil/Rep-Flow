@@ -93,7 +93,6 @@ export default function App() {
       setLatestEntry(json.data);
       setLatestEngine(json.engine);
       setDashboard(json.dashboard);
-      speakReply(json.data?.ttsSummary);
     } catch (err) {
       setErrorMsg(err.message);
     } finally {
@@ -116,7 +115,6 @@ export default function App() {
       setLatestEntry(json.data);
       setLatestEngine(json.engine);
       setDashboard(json.dashboard);
-      speakReply(json.data?.ttsSummary);
     } catch (err) {
       setErrorMsg(err.message);
     } finally {

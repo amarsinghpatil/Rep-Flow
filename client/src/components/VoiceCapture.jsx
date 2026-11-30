@@ -255,7 +255,7 @@ export function VoiceCapture({ busy, onSubmitAudio, onSubmitText }) {
       <div style={{ width: '100%', borderTop: '1px solid var(--border)', paddingTop: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
           <span style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--ink-muted)' }}>
-            No mic? Try a demo clip:
+            {busy ? 'Transcribing -> updating Visits & Bag...' : 'No mic? Run full Visit + Bag test with a voice clip:'}
           </span>
           <button
             type="button"
