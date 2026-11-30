@@ -184,8 +184,6 @@ export default function App() {
     URL.revokeObjectURL(url);
   }
 
-  const keyActive = Boolean(health?.geminiConfigured || byokKey.trim());
-
   return (
     <SafeErrorBoundary>
       <div className="app-shell">
