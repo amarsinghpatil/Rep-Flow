@@ -225,6 +225,25 @@ test('GET /api/export-csv returns BOM-prefixed CSV attachment with logged visit'
   });
 });
 
+test('DELETE /api/visits/:id deletes visit and refunds sample bag stock', async () => {
+  await withServer({ persist: false }, async (baseUrl) => {
+    const createRes = await fetch(`${baseUrl}/api/process-voice`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ transcript: 'Dr. Kulkarni Civil Lines, Pan-40 6 strips, Friday' }),
+    });
+    const created = await createRes.json();
+    const visitId = created.data.id;
+    assert.equal(created.dashboard.inventory.find((i) => i.id === 'pan-40').remaining, 18);
+
+    const delRes = await fetch(`${baseUrl}/api/visits/${visitId}`, { method: 'DELETE' });
+    assert.equal(delRes.status, 200);
+    const delJson = await delRes.json();
+    assert.equal(delJson.dashboard.visits.length, 0);
+    assert.equal(delJson.dashboard.inventory.find((i) => i.id === 'pan-40').remaining, 24);
+  });
+});
+
 test('mrParser splits merged brand+qty like "Pan-46, strips"', () => {
   const parsed = parseVisitTranscript(
     'Dr. Kulkarni, Civil Lines, Pan-46, strips, given patient reported, dizziness, all of next Tuesday.'
@@ -260,5 +279,24 @@ test('GET /api/export-csv returns BOM-prefixed CSV attachment with logged visit'
     const body = await csvRes.text();
     assert.match(body, /Dr\. Kulkarni/);
     assert.match(body, /Pan-40 \(6s\/0b\)/);
+  });
+});
+
+test('DELETE /api/visits/:id deletes visit and refunds sample bag stock', async () => {
+  await withServer({ persist: false }, async (baseUrl) => {
+    const createRes = await fetch(`${baseUrl}/api/process-voice`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ transcript: 'Dr. Kulkarni Civil Lines, Pan-40 6 strips, Friday' }),
+    });
+    const created = await createRes.json();
+    const visitId = created.data.id;
+    assert.equal(created.dashboard.inventory.find((i) => i.id === 'pan-40').remaining, 18);
+
+    const delRes = await fetch(`${baseUrl}/api/visits/${visitId}`, { method: 'DELETE' });
+    assert.equal(delRes.status, 200);
+    const delJson = await delRes.json();
+    assert.equal(delJson.dashboard.visits.length, 0);
+    assert.equal(delJson.dashboard.inventory.find((i) => i.id === 'pan-40').remaining, 24);
   });
 });

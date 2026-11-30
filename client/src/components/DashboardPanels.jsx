@@ -23,13 +23,36 @@ function buildDistributorWhatsapp(visits) {
   return lines.join('\n');
 }
 
-export function VisitsPanel({ dashboard }) {
+export function VisitsPanel({ dashboard, onSaveEdit, onDeleteVisit }) {
   const { visits = [] } = dashboard || {};
   const [query, setQuery] = useState('');
   const [showTable, setShowTable] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [editContact, setEditContact] = useState('');
+  const [editArea, setEditArea] = useState('');
+  const [editFollowUp, setEditFollowUp] = useState('');
+  const [editProducts, setEditProducts] = useState([]);
   const orderText = buildDistributorWhatsapp(visits);
   const fullWaHref = `https://wa.me/?text=${encodeURIComponent(orderText)}`;
   const csvHref = `${import.meta.env.VITE_API_URL || ''}/api/export-csv`;
+
+  function startEditVisit(v) {
+    setEditingId(v.id);
+    setEditContact(v.visit?.contactName || '');
+    setEditArea(v.visit?.locality || '');
+    setEditFollowUp(v.followUp?.when || '');
+    setEditProducts((v.products || []).map((p) => ({ ...p })));
+  }
+
+  async function saveVisitEdit(id) {
+    if (!onSaveEdit) return;
+    await onSaveEdit(id, {
+      visit: { contactName: editContact, locality: editArea },
+      followUp: { when: editFollowUp },
+      products: editProducts,
+    });
+    setEditingId(null);
+  }
 
   const q = query.trim().toLowerCase();
   const filtered = q
@@ -130,24 +153,91 @@ export function VisitsPanel({ dashboard }) {
                   fontSize: '0.83rem',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, gap: 8 }}>
-                  <span>
-                    {v.visit?.contactName} <span style={{ fontWeight: 400, color: 'var(--ink-muted)' }}>({v.visit?.locality})</span>
-                  </span>
-                  <span style={{ color: 'var(--primary)' }}>{v.followUp?.when}</span>
-                </div>
-                <div style={{ marginTop: 4 }}>
-                  {(v.products || []).map((p) => {
-                    const parts = [];
-                    if (p.samplesGiven > 0) parts.push(`${p.samplesGiven} samples`);
-                    if (p.orderQty > 0) parts.push(`${p.orderQty} boxes order`);
-                    return `${p.brand}: ${parts.length ? parts.join(', ') : 'Detailed'}`;
-                  }).join(' · ')}
-                </div>
-                {v.safetyAlert?.flagged && (
-                  <div style={{ color: 'var(--danger)', fontWeight: 600, marginTop: 4 }}>
-                    Safety Flag: {v.safetyAlert.triggers.join(', ')}
+                {editingId === v.id ? (
+                  <div style={{ display: 'grid', gap: 8 }}>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <input className="input-field" value={editContact} onChange={(e) => setEditContact(e.target.value)} placeholder="Doctor / Store" />
+                      <input className="input-field" value={editArea} onChange={(e) => setEditArea(e.target.value)} placeholder="Area" />
+                    </div>
+                    {editProducts.map((p, idx) => (
+                      <div key={`${p.id}-${idx}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                        <strong>{p.brand}</strong>
+                        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                          <label style={{ fontSize: '0.75rem' }}>
+                            Samples{' '}
+                            <input
+                              type="number"
+                              min="0"
+                              max="200"
+                              className="input-field"
+                              style={{ width: 58, padding: '4px 6px' }}
+                              value={p.samplesGiven}
+                              onChange={(e) =>
+                                setEditProducts((prev) =>
+                                  prev.map((x, i) => (i === idx ? { ...x, samplesGiven: Number(e.target.value || 0) } : x))
+                                )
+                              }
+                            />
+                          </label>
+                          <label style={{ fontSize: '0.75rem' }}>
+                            Boxes{' '}
+                            <input
+                              type="number"
+                              min="0"
+                              max="2000"
+                              className="input-field"
+                              style={{ width: 58, padding: '4px 6px' }}
+                              value={p.orderQty}
+                              onChange={(e) =>
+                                setEditProducts((prev) =>
+                                  prev.map((x, i) => (i === idx ? { ...x, orderQty: Number(e.target.value || 0) } : x))
+                                )
+                              }
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    ))}
+                    <input className="input-field" value={editFollowUp} onChange={(e) => setEditFollowUp(e.target.value)} placeholder="Follow-up" />
+                    <div className="pill-row">
+                      <button type="button" className="btn-primary" style={{ padding: '6px 12px', minHeight: 34 }} onClick={() => saveVisitEdit(v.id)}>
+                        Save
+                      </button>
+                      <button type="button" className="btn-secondary" style={{ padding: '6px 12px', minHeight: 34 }} onClick={() => setEditingId(null)}>
+                        Cancel
+                      </button>
+                    </div>
                   </div>
+                ) : (
+                  <>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, gap: 8 }}>
+                      <span>
+                        {v.visit?.contactName} <span style={{ fontWeight: 400, color: 'var(--ink-muted)' }}>({v.visit?.locality})</span>
+                      </span>
+                      <span style={{ color: 'var(--primary)' }}>{v.followUp?.when}</span>
+                    </div>
+                    <div style={{ marginTop: 4 }}>
+                      {(v.products || []).map((p) => {
+                        const parts = [];
+                        if (p.samplesGiven > 0) parts.push(`${p.samplesGiven} samples`);
+                        if (p.orderQty > 0) parts.push(`${p.orderQty} boxes order`);
+                        return `${p.brand}: ${parts.length ? parts.join(', ') : 'Detailed'}`;
+                      }).join(' · ')}
+                    </div>
+                    {v.safetyAlert?.flagged && (
+                      <div style={{ color: 'var(--danger)', fontWeight: 600, marginTop: 4 }}>
+                        Safety Flag: {v.safetyAlert.triggers.join(', ')}
+                      </div>
+                    )}
+                    <div style={{ display: 'flex', gap: 12, marginTop: 6 }}>
+                      <button type="button" className="link-btn" onClick={() => startEditVisit(v)}>
+                        Edit
+                      </button>
+                      <button type="button" className="link-btn" style={{ color: 'var(--danger)' }} onClick={() => onDeleteVisit?.(v.id)}>
+                        Delete
+                      </button>
+                    </div>
+                  </>
                 )}
               </div>
             ))}

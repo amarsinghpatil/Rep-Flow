@@ -155,7 +155,16 @@ export default function App() {
     });
     const json = await res.json();
     if (res.ok) {
-      setLatestEntry(json.entry);
+      if (latestEntry?.id === visitId) setLatestEntry(json.entry);
+      setDashboard(json.dashboard);
+    }
+  }
+
+  async function handleDeleteVisit(visitId) {
+    const res = await fetch(`${API_BASE}/api/visits/${visitId}`, { method: 'DELETE' });
+    const json = await res.json();
+    if (res.ok) {
+      if (latestEntry?.id === visitId) setLatestEntry(null);
       setDashboard(json.dashboard);
     }
   }
@@ -308,7 +317,7 @@ export default function App() {
             </div>
           )}
           {activeTab === 'visits' && (
-            <VisitsPanel dashboard={dashboard} onExportCsv={handleExportCsv} />
+            <VisitsPanel dashboard={dashboard} onSaveEdit={handleSaveEdit} onDeleteVisit={handleDeleteVisit} />
           )}
           {activeTab === 'bag' && (
             <BagPanel dashboard={dashboard} onAddMedicine={handleAddMedicine} onReset={handleReset} />

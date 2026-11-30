@@ -119,6 +119,21 @@ export function createInventoryStore({ persist = true } = {}) {
     return { entry: updated, dashboard: getDashboard() };
   }
 
+  function deleteVisit(visitId) {
+    const idx = state.visits.findIndex((v) => v.id === visitId);
+    if (idx === -1) return null;
+
+    const [removed] = state.visits.splice(idx, 1);
+    for (const prod of removed.products || []) {
+      const item = state.inventory.find((i) => i.id === prod.id);
+      if (item && prod.samplesGiven > 0) {
+        item.remaining = Math.min(item.initialStock, item.remaining + prod.samplesGiven);
+      }
+    }
+    save();
+    return getDashboard();
+  }
+
   function upsertMedicine({ brand, molecule = '', stock }) {
     const cleanBrand = String(brand || '').trim().slice(0, 60);
     const cleanStock = Math.min(5000, Math.max(1, Math.round(Number(stock || 0))));
@@ -154,5 +169,5 @@ export function createInventoryStore({ persist = true } = {}) {
     return getDashboard();
   }
 
-  return { getDashboard, recordVisit, updateVisit, upsertMedicine, reset };
+  return { getDashboard, recordVisit, updateVisit, deleteVisit, upsertMedicine, reset };
 }

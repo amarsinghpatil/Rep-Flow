@@ -163,6 +163,14 @@ export function createApp(options = {}) {
     return res.json({ success: true, ...updated });
   });
 
+  app.delete('/api/visits/:id', (req, res) => {
+    const dashboard = store.deleteVisit(req.params.id);
+    if (!dashboard) {
+      return res.status(404).json({ success: false, error: 'Visit not found' });
+    }
+    return res.json({ success: true, dashboard });
+  });
+
   app.post('/api/process-voice', rateLimit, async (req, res, next) => {
     try {
       const transcript = String(req.body?.transcript || '').trim();
