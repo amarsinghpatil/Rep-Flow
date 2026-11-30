@@ -77,7 +77,7 @@ function extractVisitContact(rawText) {
     const contactName = `Dr. ${useSecond ? `${first} ${second}` : first}`;
     const nameEndIdx = docMatch.index + docMatch[0].length - (useSecond || !second ? 0 : second.length + 1);
     const afterDoc = clean.slice(nameEndIdx);
-    const locMatch = afterDoc.match(/^\s*(?:at|in|from|near|,)?\s*([A-Za-z0-9\s-]{2,28}?)(?:,|\b(?:ko|ne|pan|dolo|azithral|telma|augmentin|clavam|montair|shelcal|razo|gave|diye|sample|order)\b|$)/i);
+    const locMatch = afterDoc.match(/^\s*(?:at|in|from|near|,)?\s*([A-Za-z0-9\s-]{2,28}?)(?:,|\b(?:ko|ne|mein|me|se|par|mile|mila|mili|patient|pan|dolo|azithral|telma|augmentin|clavam|montair|shelcal|razo|gave|diye|sample|order)\b|$)/i);
     const rawLoc = locMatch?.[1]?.trim() || '';
     const locality = rawLoc && !startsWithMedicine(rawLoc) ? rawLoc : 'Local Clinic';
     return { contactName, contactType: 'Doctor', locality };
@@ -85,7 +85,9 @@ function extractVisitContact(rawText) {
 
   const chemMatch = clean.match(/\b([A-Za-z][A-Za-z\s]{1,28}?\s(?:Medicals?|Chemist|Pharmacy|Store|Pharma|Clinic))\b/i);
   if (chemMatch) {
-    const contactName = chemMatch[1].trim();
+    const contactName = chemMatch[1]
+      .replace(/^(?:visited|met|saw|called|went\s+to|at|in|to|from)\s+/i, '')
+      .trim();
     const afterChem = clean.slice(chemMatch.index + chemMatch[0].length);
     const locMatch = afterChem.match(/^\s*(?:at|in|from|,)?\s*([A-Za-z0-9\s-]{2,24}?)(?:,|\b(?:ko|ne|pan|dolo|azithral|telma|augmentin|clavam|montair|shelcal|razo|order|sample)\b|$)/i);
     const locality = locMatch?.[1]?.trim() || 'Local Market';
@@ -130,19 +132,41 @@ function extractProducts(normalizedText, customInventory = []) {
   hits.sort((a, b) => a.start - b.start);
 
   return hits.map((hit, index) => {
+    const prevEnd = index > 0 ? hits[index - 1].end : 0;
     const nextStart = index + 1 < hits.length ? hits[index + 1].start : normalizedText.length;
-    const windowText = normalizedText.slice(hit.end, Math.min(nextStart, hit.end + 80));
+    const beforeWindow = normalizedText.slice(Math.max(prevEnd, hit.start - 45), hit.start);
+    const rawAfter = normalizedText.slice(hit.end, Math.min(nextStart, hit.end + 80));
+    // Prevent afterWindow from stealing a "and 2 strips of <NextMed>" clause
+    const afterWindow = rawAfter.replace(/\b(?:and|aur)\s+\d{1,4}\s+(?:free\s+)?(?:[a-z]+\s+){1,2}(?:of\s+)?$/i, '');
 
-    // Clamp quantities safely to sensible per-visit bounds (include common STT phonetic matches for "strips")
-    const sampleMatch = windowText.match(/(\d{1,3})[\s,]*(?:free\s+)?(?:sample|samples|strip|strips|stripe|stripes|track|tracks|script|scripts|type|types|trip|trips|tab|tabs|tablet|tablets|pack|packs|piece|pieces)\b/i);
-    const orderMatch = windowText.match(/(\d{1,4})\s*(?:box|boxes|carton|cartons|order|pob|units)\b/i);
+    const sampleUnitRe = /(?:free\s+)?(?:sample|samples|strip|strips|stripe|stripes|track|tracks|script|scripts|type|types|trip|trips|tab|tabs|tablet|tablets|pack|packs|piece|pieces)\b/i;
+    const orderUnitRe = /(?:box|boxes|carton|cartons|order|pob|units)\b/i;
+
+    // 1) Check quantity immediately BEFORE product (e.g. "4 strips of Shelcal 500", "10 box Augmentin 625")
+    const beforeSampleMatch = beforeWindow.match(
+      new RegExp(`(\\d{1,3})[\\s,]*${sampleUnitRe.source}(?:\\s+of)?\\s*$`, 'i')
+    );
+    const beforeOrderMatch = beforeWindow.match(
+      new RegExp(`(\\d{1,4})\\s*${orderUnitRe.source}(?:\\s+(?:of|for))?\\s*$`, 'i')
+    );
+
+    // 2) Check quantity AFTER product (e.g. "Pan-40 6 strips", "Augmentin 625 10 boxes")
+    const afterSampleMatch = afterWindow.match(
+      new RegExp(`(\\d{1,3})[\\s,]*${sampleUnitRe.source}`, 'i')
+    );
+    const afterOrderMatch = afterWindow.match(
+      new RegExp(`(\\d{1,4})\\s*${orderUnitRe.source}`, 'i')
+    );
+
+    const sampleMatch = beforeSampleMatch || afterSampleMatch;
+    const orderMatch = beforeOrderMatch || afterOrderMatch;
 
     let samplesGiven = sampleMatch ? Math.min(200, Math.max(0, Number(sampleMatch[1]))) : 0;
     const orderQty = orderMatch ? Math.min(2000, Math.max(0, Number(orderMatch[1]))) : 0;
 
     // If user said "Pan-40 6 diye" or "6-trived given", extract the sample count
     if (samplesGiven === 0 && orderQty === 0) {
-      const bareQty = windowText.match(/(?:^|[\s,])(\d{1,2})[\s-]+(?:[a-z]+[\s-]+)?(?:diye|diya|given|left)\b/i);
+      const bareQty = afterWindow.match(/(?:^|[\s,])(\d{1,2})[\s-]+(?:[a-z]+[\s-]+)?(?:diye|diya|given|left)\b/i);
       if (bareQty) {
         samplesGiven = Math.min(50, Math.max(0, Number(bareQty[1])));
       }

@@ -244,6 +244,42 @@ test('DELETE /api/visits/:id deletes visit and refunds sample bag stock', async 
   });
 });
 
+test('mrParser handles quantity-before-product and chemist verb prefix cleanup', () => {
+  const easy = parseVisitTranscript(
+    'Met Dr. Kulkarni in Kothrud, gave 4 strips of Shelcal 500 and 2 strips of Dolo-650, follow up kal shaam.'
+  );
+  assert.equal(easy.visit.contactName, 'Dr. Kulkarni');
+  assert.equal(easy.visit.locality, 'Kothrud');
+  assert.equal(easy.products[0].id, 'shelcal-500');
+  assert.equal(easy.products[0].samplesGiven, 4);
+  assert.equal(easy.products[1].id, 'dolo-650');
+  assert.equal(easy.products[1].samplesGiven, 2);
+
+  const med = parseVisitTranscript(
+    'Visited Sai Krupa Medical in Baner, took order for das box Augmentin 625 and paanch box Razo-D, call parso.'
+  );
+  assert.equal(med.visit.contactName, 'Sai Krupa Medical');
+  assert.equal(med.visit.contactType, 'Chemist');
+  assert.equal(med.visit.locality, 'Baner');
+  assert.equal(med.products[0].id, 'augmentin-625');
+  assert.equal(med.products[0].orderQty, 10);
+  assert.equal(med.products[1].id, 'razo-d');
+  assert.equal(med.products[1].orderQty, 5);
+});
+
+test('mrParser stops doctor locality before Hinglish verbs like "mein mile"', () => {
+  const hard = parseVisitTranscript(
+    'Dr. Deshmukh Deccan mein mile, patient ko chakkar aur khujli hua after Azithral 500, gave twelve strips Azithral 500 and 6-trived Pan-40, follow up in 3 days.'
+  );
+  assert.equal(hard.visit.contactName, 'Dr. Deshmukh');
+  assert.equal(hard.visit.locality, 'Deccan');
+  assert.equal(hard.safetyAlert.flagged, true);
+  assert.equal(hard.products[0].id, 'azithral-500');
+  assert.equal(hard.products[0].samplesGiven, 12);
+  assert.equal(hard.products[1].id, 'pan-40');
+  assert.equal(hard.products[1].samplesGiven, 6);
+});
+
 test('mrParser splits merged brand+qty like "Pan-46, strips"', () => {
   const parsed = parseVisitTranscript(
     'Dr. Kulkarni, Civil Lines, Pan-46, strips, given patient reported, dizziness, all of next Tuesday.'
@@ -299,4 +335,40 @@ test('DELETE /api/visits/:id deletes visit and refunds sample bag stock', async 
     assert.equal(delJson.dashboard.visits.length, 0);
     assert.equal(delJson.dashboard.inventory.find((i) => i.id === 'pan-40').remaining, 24);
   });
+});
+
+test('mrParser handles quantity-before-product and chemist verb prefix cleanup', () => {
+  const easy = parseVisitTranscript(
+    'Met Dr. Kulkarni in Kothrud, gave 4 strips of Shelcal 500 and 2 strips of Dolo-650, follow up kal shaam.'
+  );
+  assert.equal(easy.visit.contactName, 'Dr. Kulkarni');
+  assert.equal(easy.visit.locality, 'Kothrud');
+  assert.equal(easy.products[0].id, 'shelcal-500');
+  assert.equal(easy.products[0].samplesGiven, 4);
+  assert.equal(easy.products[1].id, 'dolo-650');
+  assert.equal(easy.products[1].samplesGiven, 2);
+
+  const med = parseVisitTranscript(
+    'Visited Sai Krupa Medical in Baner, took order for das box Augmentin 625 and paanch box Razo-D, call parso.'
+  );
+  assert.equal(med.visit.contactName, 'Sai Krupa Medical');
+  assert.equal(med.visit.contactType, 'Chemist');
+  assert.equal(med.visit.locality, 'Baner');
+  assert.equal(med.products[0].id, 'augmentin-625');
+  assert.equal(med.products[0].orderQty, 10);
+  assert.equal(med.products[1].id, 'razo-d');
+  assert.equal(med.products[1].orderQty, 5);
+});
+
+test('mrParser stops doctor locality before Hinglish verbs like "mein mile"', () => {
+  const hard = parseVisitTranscript(
+    'Dr. Deshmukh Deccan mein mile, patient ko chakkar aur khujli hua after Azithral 500, gave twelve strips Azithral 500 and 6-trived Pan-40, follow up in 3 days.'
+  );
+  assert.equal(hard.visit.contactName, 'Dr. Deshmukh');
+  assert.equal(hard.visit.locality, 'Deccan');
+  assert.equal(hard.safetyAlert.flagged, true);
+  assert.equal(hard.products[0].id, 'azithral-500');
+  assert.equal(hard.products[0].samplesGiven, 12);
+  assert.equal(hard.products[1].id, 'pan-40');
+  assert.equal(hard.products[1].samplesGiven, 6);
 });
